@@ -12,7 +12,7 @@ Nerves 公式システムと同じ `artifact_sites: [{:github_releases, "..."}]`
 
 Nerves の標準 resolver は `v<VERSION>` を検索する。公開済みの版、タグ、artifact を上書きしない。
 
-上流 v2.1.0 の OTP 29.0.2、Elixir 1.19.5-otp-29、nerves_bootstrap 1.15.0 と既存 lockfile を維持する。AWS / Blacksmith には依存せず Ubuntu 24.04 の GitHub runner を使用する。初回の CI は標準 runner で成功した（[検証記録](worklog/2026-12-12-system-artifact.md)）。キャッシュや専用 runner は必要になった場合に検討する。
+上流 v2.1.0 の OTP 29.0.2、Elixir 1.19.5-otp-29、nerves_bootstrap 1.15.0 と既存 lockfile を維持する。AWS / Blacksmith には依存せず Ubuntu 24.04 の GitHub runner を使用する。初回の CI は標準 runner で成功した（[検証記録](worklog/2026-12-12-system-artifact.md)）。上流 Nerves 1 に準じたダウンロードキャッシュと ccache（1 GiB）を利用し、フルビルドによる検証は維持する。専用 runner や AWS は使用しない。方針と検証方法は [ADR 0001](adr/0001-keep-full-system-builds-in-ci.md) を参照する。
 
 ## ローカル構築
 

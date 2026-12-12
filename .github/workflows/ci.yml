@@ -79,11 +79,45 @@ jobs:
       - name: Validate source package
         run: just check-source
 
+      - name: Restore Buildroot downloads
+        id: downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        continue-on-error: true
+        with:
+          path: ~/.nerves/dl
+          key: nerves1-dl-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('mix.lock', 'nerves_defconfig', 'linux-*.defconfig', 'package/**', 'Config.in', 'external.mk') }}
+          restore-keys: |
+            nerves1-dl-ubuntu-24.04-${{ runner.arch }}-
+
+      - name: Restore Buildroot compiler cache
+        id: compiler-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        continue-on-error: true
+        with:
+          path: ~/.buildroot-ccache
+          key: nerves1-ccache-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('mix.lock', 'nerves_defconfig') }}-${{ github.sha }}
+          restore-keys: |
+            nerves1-ccache-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('mix.lock', 'nerves_defconfig') }}-
+
       - name: Build from source
+        env:
+          BR2_CCACHE: "y"
+          BR2_CCACHE_INITIAL_SETUP: "--max-size=1G"
         run: |
-          just build
+          export BR2_CCACHE_DIR="$HOME/.buildroot-ccache"
+          time just build
           test -d .nerves/artifacts
           df -h
+
+      - name: Report compiler cache statistics
+        run: |
+          system_app=$(sed -n 's/^  @app :\([a-z0-9_]*\)$/\1/p' mix.exs)
+          details=$(env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact.details "$system_app")
+          build_dir=$(printf '%s\n' "$details" | sed -n 's/^Build Path:[[:space:]]*//p')
+          test -n "$build_dir"
+          test -d "$HOME/.buildroot-ccache"
+          CCACHE_DIR="$HOME/.buildroot-ccache" "$build_dir/host/bin/ccache" --show-stats
+          du -sh "$HOME/.buildroot-ccache" "$HOME/.nerves/dl"
 
       - name: Lint system configuration
         run: just lint
@@ -111,6 +145,23 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      # PR caches are scoped to their merge ref by GitHub. Tag builds only restore.
+      - name: Save Buildroot downloads
+        if: success() && github.ref_type != 'tag' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        continue-on-error: true
+        with:
+          path: ~/.nerves/dl
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
+
+      - name: Save Buildroot compiler cache
+        if: success() && github.ref_type != 'tag' && steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        continue-on-error: true
+        with:
+          path: ~/.buildroot-ccache
+          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
 
       - name: Report disk space
         if: always()
