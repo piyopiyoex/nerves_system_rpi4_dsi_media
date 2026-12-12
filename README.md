@@ -4,9 +4,22 @@ DSI 表示装置の利用、Scenic による画面描画、RTSP カメラ映像�
 
 主な変更点は、次の文書にまとめています。
 
-- [Raspberry Pi 4 向け DSI 表示対応 Nerves システムのカスタマイズ概要](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/blob/main/docs/nerves-system-customization-details.md)
+- [Raspberry Pi 4 向け DSI 表示対応 Nerves システムのカスタマイズ概要](docs/nerves-system-customization-details.md)
 
 対応するOTPバージョンについては[公式ドキュメント](https://nerves.hexdocs.pm/systems.html#compatibility) を参照。
+
+## システムの利用・配布
+
+[![CI](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/actions/workflows/ci.yml/badge.svg?branch=v2.1)](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/actions/workflows/ci.yml)
+
+この fork は Mix パッケージ名 `nerves_system_rpi4` を維持し、GitHub Releases をビルド済みシステム（portable artifact）の配布先として利用します。Hex には公開しません。対応する artifact がない場合はソースから構築します。
+
+開発する場合は Nerves 開発環境と just を準備し、`just info`、`just setup`、`just check` を実行します。システムの構築と portable artifact の作成は `just build`、`just lint`、`just artifact` で行います。公開に必要な対応ソースの確認資料は `just legal-info` で生成します。
+
+配布時はマージ済みの `v2.1` で `just release-notes`、`just release-check`、`just release-github` を使用します。タグ push 後の CI が draft GitHub Release を準備します。
+
+- [システムの構築とリリース](docs/system-release.md)
+- [GitHub Releases](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/releases)
 
 以下は、もとの `nerves_system_rpi4` の README です。
 
