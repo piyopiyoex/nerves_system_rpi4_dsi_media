@@ -1,9 +1,9 @@
 defmodule NervesSystemRpi4.MixProject do
   use Mix.Project
 
-  @github_organization "nerves-project"
+  @github_repository "piyopiyoex/nerves_system_rpi4_dsi_media"
   @app :nerves_system_rpi4
-  @source_url "https://github.com/#{@github_organization}/#{@app}"
+  @source_url "https://github.com/#{@github_repository}"
   @version Path.join(__DIR__, "VERSION")
            |> File.read!()
            |> String.trim()
@@ -12,7 +12,7 @@ defmodule NervesSystemRpi4.MixProject do
     [
       app: @app,
       version: @version,
-      # Because we're using OTP 27, we need to enforce Elixir 1.17 or later.
+      # Keep the upstream Elixir compatibility declaration.
       elixir: "~> 1.17",
       compilers: Mix.compilers() ++ [:nerves_package],
       nerves_package: nerves_package(),
@@ -44,7 +44,9 @@ defmodule NervesSystemRpi4.MixProject do
   defp nerves_package do
     [
       type: :system,
-      artifact_sites: [],
+      artifact_sites: [
+        {:github_releases, @github_repository}
+      ],
       build_runner_opts: build_runner_opts(),
       platform: Nerves.System.BR,
       platform_config: [
@@ -96,8 +98,7 @@ defmodule NervesSystemRpi4.MixProject do
       licenses: ["GPL-2.0-only", "GPL-2.0-or-later"],
       links: %{
         "GitHub" => @source_url,
-        "REUSE Compliance" =>
-          "https://api.reuse.software/info/github.com/nerves-project/nerves_system_rpi4"
+        "REUSE Compliance" => "https://api.reuse.software/info/github.com/#{@github_repository}"
       }
     ]
   end

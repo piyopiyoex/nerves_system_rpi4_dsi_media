@@ -85,3 +85,9 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Michael Henzler"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = ["docs/**/*.md"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 piyopiyo.ex contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
