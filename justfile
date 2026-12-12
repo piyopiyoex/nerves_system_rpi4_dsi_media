@@ -111,6 +111,9 @@ bootstrap_version := "1.15.0"
     bash -n tools/release_github.sh
     bash -n tools/test_release_github.sh
     bash tools/test_release_github.sh
+    bash -n tools/review_release.sh
+    bash -n tools/test_review_release.sh
+    bash tools/test_review_release.sh
 
 # VERSION に対応する CHANGELOG の内容を表示する。
 @release-notes:
@@ -123,3 +126,19 @@ bootstrap_version := "1.15.0"
 # 確認後にタグを push し、CI による draft Release 作成を開始する。
 @release-github:
     bash tools/release_github.sh tag
+
+# タグ CI と Release の状態・asset を確認する（読み取り専用）。
+@release-status:
+    bash tools/review_release.sh status
+
+# Release asset を取得し、checksum を確認する。既存ファイルは上書きしない。
+@release-download out="":
+    bash tools/review_release.sh download "$1"
+
+# 取得済み asset の checksum を確認する。
+@release-verify out="":
+    bash tools/review_release.sh verify "$1"
+
+# asset を取得・検証し、対応ソース確認用のレポートを作る（公開しない）。
+@release-review out="":
+    bash tools/review_release.sh review "$1"
