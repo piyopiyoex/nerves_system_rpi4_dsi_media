@@ -12,7 +12,7 @@ Nerves 公式システムと同じ `artifact_sites: [{:github_releases, "..."}]`
 
 Nerves の標準 resolver は `v<VERSION>` を検索する。公開済みの版、タグ、artifact を上書きしない。
 
-上流 v2.1.0 の OTP 29.0.2、Elixir 1.19.5-otp-29、nerves_bootstrap 1.15.0 と既存 lockfile を維持する。AWS / Blacksmith には依存せず Ubuntu 24.04 の GitHub runner を使用する。初回の CI は標準 runner で成功した（[検証記録](worklog/2026-12-12-system-artifact.md)）。キャッシュや専用 runner は必要になった場合に検討する。
+上流 v2.1.0 の OTP 29.0.2、Elixir 1.19.5-otp-29、nerves_bootstrap 1.15.0 と既存 lockfile を維持する。AWS / Blacksmith には依存せず Ubuntu 24.04 の GitHub runner を使用する。初回の CI は標準 runner で成功した（[検証記録](worklog/2026-12-12-system-artifact.md)）。上流 Nerves 1 に準じたダウンロードキャッシュと ccache（1 GiB）を利用し、フルビルドによる検証は維持する。専用 runner や AWS は使用しない。方針と検証方法は [ADR 0001](adr/0001-keep-full-system-builds-in-ci.md) を参照する。
 
 ## ローカル構築
 
@@ -45,6 +45,10 @@ just legal-info
 | `just release-notes` | VERSION に対応するリリースノートの表示 |
 | `just release-check` | リリース前の検査（Git、認証、タグ・Release の重複確認） |
 | `just release-github` | 確認後にタグを push し draft Release 作成 CI を開始 |
+| `just release-status` | 対象タグの CI、Release 状態、asset の確認 |
+| `just release-download [out]` | Release asset の取得と checksum 検証 |
+| `just release-verify [out]` | 取得済み asset の checksum 検証 |
+| `just release-review [out]` | asset の取得・検証と legal-info レポートの作成 |
 
 `just check` は Buildroot の構築を行わない。artifact と legal-info の出力先は空のディレクトリを指定する。`just legal-info` は現在のシステムの build path を参照し、古い構築成果物を流用しない。CI も同じレシピを使用し、公開処理のみ workflow 側に置く。
 
@@ -83,6 +87,19 @@ just release-github
 ```
 
 VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモートのブランチ先端、既存のタグ・Release、対象 commit の保守ブランチ push CI の成功を検査する。タグの push には確認が必要で、既存のリモートタグは上書きしない。タグ作成後に push が失敗した場合は、同じ commit を指す注釈付きローカルタグで再試行できる。push 済みの場合は Actions の実行を確認し、必要なら失敗した run を再実行する。途中まで作成された draft が存在する場合は asset と checksum を確認して手動で復旧する（公開済みの asset を上書きしない）。GitHub Release の公開は CI とレビュー後に手動で行う。Hex への公開は不要。
+
+## draft Release のレビュー
+
+タグ CI の成功後に次を実行する。GitHub CLI の認証が必要で、タグや Release の変更は行わない。
+
+```sh
+just release-status
+just release-review
+```
+
+既定の保存先は Git 管理外の `deploy/release-review/v<VERSION>/`。既に取得済みの asset があれば `just release-review /path/to/downloads` のように指定できる。既存ファイルは上書きせず、GitHub の asset digest と CI が生成した checksum manifest を確認する。不一致の場合は停止するため、原因を確認してから該当ファイルを手動で削除・再取得する。
+
+`review.txt` に Buildroot の README、manifest.csv、host-manifest.csv をまとめる。必要に応じて archive 内のライセンス、ソース、パッチを個別に確認する。このレポートは確認用であり、ライセンス承認を自動化するものではない。追加 asset も別途確認し、レビュー完了後に maintainer が GitHub の draft Release を手動公開する。
 
 ## アプリから利用
 

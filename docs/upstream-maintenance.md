@@ -98,7 +98,7 @@ update は clean な保守ブランチ、origin の先端との一致、新し�
 
 [独自カスタマイズ一覧](nerves-system-customization-details.md) と更新前の差分を参照する。必要なら Buildroot の menuconfig 等で設定を再生成して確認する。fwup の生成方法は使用中の上流版に従う。
 
-特に v2.2.5 では Nerves 2 対応、artifact checksum、source fingerprint、config/config.exs、ビルド・配布コマンドが変わる。現在の Nerves 1 用 just artifact / legal-info / release-verify がそのまま使えるとは限らない。上流の CI と共有 action を確認し、Hex 公開や AWS / Blacksmith への依存は追加せずに適合させる。Nerves 1 / 2 の利用側との互換性も確認する。
+特に v2.2.5 では Nerves 2 対応、artifact checksum、source fingerprint、config/config.exs、ビルド・配布コマンドが変わる。現在の Nerves 1 用 just artifact / legal-info / release-verify-published がそのまま使えるとは限らない。上流の CI と共有 action を確認し、Hex 公開や AWS / Blacksmith への依存は追加せずに適合させる。Nerves 1 / 2 の利用側との互換性も確認する。
 
 ### 中止・再開
 
@@ -174,7 +174,7 @@ just release-check
 just release-github
 ```
 
-release-check は対象 commit の保守ブランチ push CI 成功を必須とする。release-github は確認後に注釈付きタグを push するだけで、タグ CI が draft を生成する。CI の成功だけで公開しない。draft の asset と checksum、実機結果、対応ソース・ライセンスの確認を [配布手順](system-release.md) に従って行い、maintainer が公開する。
+release-check は対象 commit の保守ブランチ push CI 成功を必須とする。release-github は確認後に注釈付きタグを push するだけで、タグ CI が draft を生成する。CI の成功だけで公開しない。`just release-status` と `just release-review` で draft の asset を取得・検証し、確認用レポートを作成する。既に取得済みの asset の検査には `just release-verify [保存先]` を使用する。draft の asset と checksum、実機結果、対応ソース・ライセンスの確認を [配布手順](system-release.md) に従って行い、maintainer が公開する。
 
 新系列への切替が完了したら、GitHub の default branch、README の CI badge、下流アプリの参照、Dependabot の対象を必要に応じ更新する。古い保守ブランチは残す。
 
@@ -182,7 +182,7 @@ release-check は対象 commit の保守ブランチ push CI 成功を必須と�
 
 ```sh
 # 公開タグの commit を clean な状態で checkout して実行
-just release-verify
+just release-verify-published
 ```
 
 現在の Nerves 1 形式の公開済み portable archive と SHA256SUMS を一時ディレクトリに取得し、タグの commit と一致する checkout か確認し、checksum と tar の読み取りを検証する。draft は対象外。Nerves 2 の配布形式に変更する際はこのコマンドも適合させる。
@@ -203,7 +203,9 @@ just release-verify
 | just release-notes | リリースノート確認 |
 | just release-check | タグ作成前の検査 |
 | just release-github | 確認後にタグ push |
-| just release-verify | 公開済み Nerves 1 artifact の取得・検証 |
+| just release-review [保存先] | draft の asset 取得・検証とレビュー資料の作成 |
+| just release-verify [保存先] | 取得済み asset の検証 |
+| just release-verify-published | 公開済み Nerves 1 artifact の取得・検証 |
 
 ## 参考
 
