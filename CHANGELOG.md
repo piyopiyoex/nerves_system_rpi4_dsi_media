@@ -19,6 +19,7 @@ follows:
 * justfile を追加し、CI とローカルの検査・構築・artifact 作成コマンドを共通化。
 * GitHub Releases のみを artifact の配布先とし、Hex には公開しない。
 * `just release-notes`、`just release-check`、`just release-github` でタグ作成前の確認と配布用 CI の起動を共通化。
+* 保守ブランチを VERSION から判定し、タグ作成前にマージ後の CI 成功を確認する。REUSE と対応ソース確認用 asset を配布 CI に統合。
 * カーネル、Buildroot、DSI/media の構成と Mix package 名は変更しない。
 
 ## v2.1.0
