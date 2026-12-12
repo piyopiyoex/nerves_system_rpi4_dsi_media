@@ -133,10 +133,7 @@ jobs:
 
       - name: Prepare release notes
         run: |
-          awk -v tag="$GITHUB_REF_NAME" '
-            /^## / { if (found) exit; found = ($2 == tag) }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
+          bash tools/release_github.sh notes > release-notes.md
           test -s release-notes.md
           printf '\n公開前に Buildroot legal-info、対応ソース、ライセンス、実機検証結果を確認してください。\n' >> release-notes.md
           printf '\nBuild run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md

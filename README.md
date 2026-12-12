@@ -16,6 +16,8 @@ DSI 表示装置の利用、Scenic による画面描画、RTSP カメラ映像�
 
 開発する場合は Nerves 開発環境と just を準備し、`just info`、`just setup`、`just check` を実行します。システムの構築と portable artifact の作成は `just build`、`just lint`、`just artifact` で行います。公開に必要な対応ソースの確認資料は `just legal-info` で生成します。
 
+配布時はマージ済みの `v2.1` で `just release-notes`、`just release-check`、`just release-github` を使用します。タグ push 後の CI が draft GitHub Release を準備します。
+
 - [システムの構築とリリース](docs/system-release.md)
 - [GitHub Releases](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/releases)
 

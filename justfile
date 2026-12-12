@@ -36,7 +36,7 @@ bootstrap_version := "1.15.0"
     git diff --cached --check
 
 # ソースと Hex パッケージを検査する。
-@check-source: check-format check-package
+@check-source: check-format check-package check-release
 
 @check-format:
     env -u MIX_TARGET MIX_ENV=dev mix format --check-formatted
@@ -105,3 +105,21 @@ bootstrap_version := "1.15.0"
 # このシステムの構築成果物を削除する（再構築が必要）。
 @clean:
     env -u MIX_TARGET MIX_ENV=dev mix nerves.clean "{{system_app}}"
+
+# リリース補助の構文と動作を検証する（実際のタグや Release は作成しない）。
+@check-release:
+    bash -n tools/release_github.sh
+    bash -n tools/test_release_github.sh
+    bash tools/test_release_github.sh
+
+# VERSION に対応する CHANGELOG の内容を表示する。
+@release-notes:
+    bash tools/release_github.sh notes
+
+# タグ作成前の状態を検査する（公開しない）。
+@release-check:
+    bash tools/release_github.sh check
+
+# 確認後にタグを push し、CI による draft Release 作成を開始する。
+@release-github:
+    bash tools/release_github.sh tag

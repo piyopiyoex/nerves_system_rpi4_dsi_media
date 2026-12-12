@@ -41,6 +41,10 @@ just legal-info
 | `just legal-info [out]` | 対応ソースのレビュー資料（既定 deploy/legal-info） |
 | `just shell` | Buildroot 開発シェル |
 | `just clean` | 対象システムのビルド成果物の削除（次回は再構築） |
+| `just check-release` | リリース補助の構文・動作検査（一時 Git repository を使用） |
+| `just release-notes` | VERSION に対応するリリースノートの表示 |
+| `just release-check` | リリース前の検査（Git、認証、タグ・Release の重複確認） |
+| `just release-github` | 確認後にタグを push し draft Release 作成 CI を開始 |
 
 `just check` は Buildroot の構築を行わない。artifact と legal-info の出力先は空のディレクトリを指定する。`just legal-info` は現在のシステムの build path を参照し、古い構築成果物を流用しない。CI も同じレシピを使用し、公開処理のみ workflow 側に置く。
 
@@ -68,16 +72,17 @@ mix nerves.artifact nerves_system_rpi4 --path deploy/system
 5. archive を実際のアプリの新規キャッシュで取得・構築し、実機起動、DSI/media の対象機能、必要に応じ OTA を確認する。draft の archive をテストする場合はローカル展開して `NERVES_SYSTEM` の参照先を設定するか、Nerves の artifact cache に正しい名前で配置する。
 6. 実機と対応ソースのレビューを記録し、maintainer が draft を手動公開する。公開後、新規の環境で自動取得を確認する。
 
-タグ作成の例（`v2.1` のマージ済み commit を確認済みの場合）:
+タグ作成には GitHub CLI（`gh auth login` 済み）を準備し、マージ済みの `v2.1` で次を実行する。
 
 ```sh
 git switch v2.1
 git pull --ff-only
-git tag -a "v$(cat VERSION)" -m "Nerves system $(cat VERSION)"
-git push origin "v$(cat VERSION)"
+just release-notes
+just release-check
+just release-github
 ```
 
-既存タグがある場合は上書きせず、必要に応じて `VERSION` と `CHANGELOG.md` を更新して新しい版を準備する。
+VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモートのブランチ先端、既存のタグ・Release を検査する。タグの push には確認が必要で、既存のリモートタグは上書きしない。タグ作成後に push が失敗した場合は、同じ commit を指す注釈付きローカルタグで再試行できる。push 済みの場合は Actions の実行を確認し、必要なら失敗した run を再実行する。GitHub Release の公開は CI とレビュー後に手動で行う。Hex への公開は不要。
 
 ## アプリから利用
 
