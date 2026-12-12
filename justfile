@@ -36,7 +36,7 @@ bootstrap_version := "1.15.0"
     git diff --cached --check
 
 # ソースと Hex パッケージを検査する。
-@check-source: check-format check-package check-release
+@check-source: check-format check-package check-release check-upstream
 
 @check-format:
     env -u MIX_TARGET MIX_ENV=dev mix format --check-formatted
@@ -123,3 +123,41 @@ bootstrap_version := "1.15.0"
 # 確認後にタグを push し、CI による draft Release 作成を開始する。
 @release-github:
     bash tools/release_github.sh tag
+
+# 上流リポジトリを upstream として登録する（既存 URL は上書きしない）。
+[group('upstream')]
+@upstream-setup:
+    bash tools/upstream.sh setup
+
+# GitHub の最新安定版を確認する（作業ツリーは変更しない）。
+[group('upstream')]
+@upstream-check:
+    bash tools/upstream.sh check
+
+# 現在の上流ベースと指定タグの commit・差分を表示する。
+[group('upstream')]
+@upstream-diff tag:
+    bash tools/upstream.sh diff "$1"
+
+# 更新用ブランチを作り、正確な上流タグを未コミットで merge する。
+[group('upstream')]
+@upstream-update tag:
+    bash tools/upstream.sh update "$1"
+
+# 上流タグからの独自差分を確認する（既定は VERSION のベース）。
+[group('upstream')]
+@upstream-audit tag="":
+    if [[ -n "$1" ]]; then bash tools/upstream.sh audit "$1"; else bash tools/upstream.sh audit; fi
+
+# 上流更新・公開 artifact 検証のテスト（一時 repository と gh mock）。
+@check-upstream:
+    bash -n tools/upstream.sh
+    bash -n tools/test_upstream.sh
+    bash -n tools/verify_release.sh
+    bash -n tools/test_verify_release.sh
+    bash tools/test_upstream.sh
+    bash tools/test_verify_release.sh
+
+# 公開タグの commit で portable artifact を取得し checksum を検証する。
+@release-verify:
+    bash tools/verify_release.sh
