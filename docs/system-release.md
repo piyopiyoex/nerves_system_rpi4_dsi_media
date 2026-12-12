@@ -65,14 +65,14 @@ mix nerves.artifact nerves_system_rpi4 --path deploy/system
 
 ## CI と公開
 
-1. v2.1 への PR で CI の source package、Buildroot、lint、portable artifact、legal-info の結果を確認する。
+1. VERSION の上流 major.minor に対応する保守ブランチ（例: `v2.1`）への PR で CI の source package、Buildroot、lint、portable artifact、legal-info の結果を確認する。
 2. release 用 commit を確認してマージし、`VERSION` と `CHANGELOG.md` の版に対応する `v2.1.0-dsi-media.0` のようなタグをその commit に作成する。
-3. タグ push の CI は検証後に portable archive と SHA256SUMS を含む draft GitHub Release を作成する。自動公開しない。タグはマージ済みの対象 commit に付与する。
-4. Buildroot の legal-info（CI の別 artifact、14 日間保管）を期限内に取得し、manifest、ライセンス、対応ソースの収録漏れ・警告、パッチとビルド手順を確認する。必要な対応ソース・ライセンスを同じ release または継続的に取得できる適切な配布先に置く。Buildroot が生成する情報だけで十分とは限らない。2 GiB の asset 上限に収まらない場合は検証可能な別の配布方法を用意する。レビューが完了するまでは公開しない。
+3. タグ push の CI は REUSE、タグの保守ブランチへの到達可能性、構築、checksum を検証して portable archive、SHA256SUMS、Buildroot legal-info と legal-info.SHA256SUMS を含む draft GitHub Release を作成する。自動公開しない。タグはマージ済みの対象 commit に付与する。
+4. draft に保存された Buildroot の legal-info（CI artifact の保持期間は 14 日間）を確認し、manifest、ライセンス、対応ソースの収録漏れ・警告、パッチとビルド手順を確認する。必要な対応ソース・ライセンスを同じ release または継続的に取得できる適切な配布先に置く。Buildroot が生成する情報だけで十分とは限らない。各 asset が 2 GiB 未満でない場合は CI が停止する。検証可能な別の配布方法を用意し、公開前に対応ソースの配布条件を満たす。draft の legal-info には再配布できない内容が含まれる可能性があるため、必要に応じて公開前に除外・代替する。レビューが完了するまでは公開しない。
 5. archive を実際のアプリの新規キャッシュで取得・構築し、実機起動、DSI/media の対象機能、必要に応じ OTA を確認する。draft の archive をテストする場合はローカル展開して `NERVES_SYSTEM` の参照先を設定するか、Nerves の artifact cache に正しい名前で配置する。
 6. 実機と対応ソースのレビューを記録し、maintainer が draft を手動公開する。公開後、新規の環境で自動取得を確認する。
 
-タグ作成には GitHub CLI（`gh auth login` 済み）を準備し、マージ済みの `v2.1` で次を実行する。
+タグ作成には GitHub CLI（`gh auth login` 済み）を準備し、マージ済みの保守ブランチ（VERSION から自動判定。例: `v2.1`）で、ブランチ push の CI 成功後に次を実行する。
 
 ```sh
 git switch v2.1
@@ -82,7 +82,7 @@ just release-check
 just release-github
 ```
 
-VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモートのブランチ先端、既存のタグ・Release を検査する。タグの push には確認が必要で、既存のリモートタグは上書きしない。タグ作成後に push が失敗した場合は、同じ commit を指す注釈付きローカルタグで再試行できる。push 済みの場合は Actions の実行を確認し、必要なら失敗した run を再実行する。GitHub Release の公開は CI とレビュー後に手動で行う。Hex への公開は不要。
+VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモートのブランチ先端、既存のタグ・Release、対象 commit の保守ブランチ push CI の成功を検査する。タグの push には確認が必要で、既存のリモートタグは上書きしない。タグ作成後に push が失敗した場合は、同じ commit を指す注釈付きローカルタグで再試行できる。push 済みの場合は Actions の実行を確認し、必要なら失敗した run を再実行する。途中まで作成された draft が存在する場合は asset と checksum を確認して手動で復旧する（公開済みの asset を上書きしない）。GitHub Release の公開は CI とレビュー後に手動で行う。Hex への公開は不要。
 
 ## アプリから利用
 

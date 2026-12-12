@@ -17,7 +17,13 @@ case "$1" in
     auth) exit 0 ;;
     api)
         [[ "${MOCK_API_FAIL:-0}" == 0 ]] || exit 1
-        printf '%s\n' "${MOCK_RELEASE:-}"
+        case "$*" in
+            */actions/workflows/ci.yml/runs\?*)
+                printf '%s\n' "${MOCK_CI:-success}"
+                ;;
+            */releases\?*) printf '%s\n' "${MOCK_RELEASE:-}" ;;
+            *) exit 1 ;;
+        esac
         ;;
     *) exit 1 ;;
 esac
@@ -68,6 +74,9 @@ expect_fail bash "$helper" notes
 git restore CHANGELOG.md
 MOCK_API_FAIL=1 expect_fail bash "$helper" check
 MOCK_RELEASE="$tag" expect_fail bash "$helper" check
+MOCK_CI=pending expect_fail bash "$helper" check
+MOCK_CI=failure expect_fail bash "$helper" check
+assert_no_tag
 expect_fail bash -c 'printf "n\n" | bash "$1" tag' _ "$helper"
 assert_no_tag
 git tag "$tag"
@@ -82,4 +91,12 @@ printf 'y\n' | bash "$helper" tag
 [[ -n "$(git ls-remote origin "refs/tags/$tag")" ]]
 expect_fail bash "$helper" check
 expect_fail bash "$helper" tag
+# 新しい保守ブランチは VERSION から解決する。
+git switch -qc v2.2
+printf '2.2.5-dsi-media.0\n' > VERSION
+printf '\n## v2.2.5-dsi-media.0\n\n* Update\n' >> CHANGELOG.md
+git add VERSION CHANGELOG.md
+git commit -qm update
+git push -q -u origin v2.2
+bash "$helper" check
 printf 'Release helper tests passed.\n'

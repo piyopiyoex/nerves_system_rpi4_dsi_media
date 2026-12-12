@@ -9,11 +9,11 @@ mode=${1:-}
 [[ $# -eq 1 && "$mode" =~ ^(notes|check|tag)$ ]] || fail "usage: bash tools/release_github.sh {notes|check|tag}"
 [[ -f VERSION && -f CHANGELOG.md && -f mix.exs ]] || fail "リポジトリルートで実行してください"
 version=$(tr -d '\r\n' < VERSION)
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dsi-media\.(0|[1-9][0-9]*)$ ]] || fail "VERSION の形式が不正です: $version"
+[[ "$version" =~ ^([0-9]+\.[0-9]+)\.[0-9]+-dsi-media\.(0|[1-9][0-9]*)$ ]] || fail "VERSION の形式が不正です: $version"
 tag="v$version"
+branch="v${BASH_REMATCH[1]}"
 repo=$(sed -n 's/^  @github_repository "\([^"]*\)"$/\1/p' mix.exs)
 [[ "$repo" =~ ^piyopiyoex/nerves_system_rpi[34]_dsi_media$ ]] || fail "GitHub repository を確認できません"
-branch=v2.1
 
 notes=$(awk -v tag="$tag" '
     /^## / {
@@ -66,7 +66,11 @@ if grep -Fxq "$tag" <<< "$releases"; then
     fail "GitHub Release $tag は既に存在します"
 fi
 
-printf '対象: %s/%s\ncommit: %s\n' "$repo" "$tag" "$head"
+# マージ後のブランチ push CI を対象にする。PR の成功だけではタグを作らない。
+ci=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$head&branch=$branch&event=push&per_page=100" --jq '.workflow_runs | sort_by(.run_number, .run_attempt) | last | .conclusion // "pending"') || fail "CI の確認に失敗しました"
+[[ "$ci" == success ]] || fail "$branch の HEAD の CI が成功していません: $ci"
+
+printf '対象: %s/%s\ncommit: %s\nCI: %s\n' "$repo" "$tag" "$head" "$ci"
 if [[ "$mode" == check ]]; then
     printf '確認完了。タグを push するには just release-github を実行してください。\n'
     exit 0
