@@ -186,6 +186,6 @@ bootstrap_version := "1.15.0"
 @release-license-review out="":
     bash tools/review_release.sh license-review "$1"
 
-# タグのソースと lock checksum 照合済み Hex package を準備する（公開しない）。
+# タグのソース・Hex package・Buildroot 本体と署名を準備・再検証する（公開しない）。
 @release-source-prepare out="":
     bash tools/review_release.sh source-prepare "$1"

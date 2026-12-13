@@ -193,4 +193,67 @@ defmodule ReleaseLicenseReviewTest do
       assert File.ls!(failed) == []
     end)
   end
+  test "Buildroot supplement reuses pinned inputs and verifies cache, checksums and identity", %{tmp: tmp} do
+    inner = Path.join(tmp, "contents.tar.gz")
+    archive(inner, %{
+      "create-build.sh" => "NERVES_BR_VERSION=2026.05\n",
+      "scripts/download-buildroot.sh" => "download",
+      "scripts/buildroot-state.sh" => "state",
+      "patches/buildroot/0001-test.patch" => "patch"
+    })
+    package = Path.join(tmp, "fixture.tar")
+    Review.command!("tar", ["-cf", package, "-C", tmp, "contents.tar.gz"])
+    digest = Review.digest!(package)
+    lock = Enum.map_join(["nerves", "nerves_system_br", "nerves_toolchain_test"], "\n", fn pkg ->
+      ~s(  "#{pkg}": {:hex, :#{pkg}, "1.0.0", "inner", [:mix], [], "hexpm", "#{digest}"},)
+    end)
+
+    fixture = Path.join(tmp, "buildroot-2026.05.tar.gz")
+    archive(fixture, %{"buildroot-2026.05/COPYING" => "GPL fixture"})
+    expected = Review.digest!(fixture)
+    repo = Path.join(tmp, "repo")
+    out = Path.join(tmp, "out")
+    File.mkdir!(repo)
+    File.mkdir!(out)
+    archive(Path.join(out, "buildroot-legal-info.tar.gz"), %{"buildroot.config" => "BR2_SHARED_LIBS=y\n"})
+
+    File.cd!(repo, fn ->
+      Review.command!("git", ["init", "-q"])
+      File.write!("mix.lock", lock)
+      Review.command!("git", ["add", "mix.lock"])
+      Review.command!("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture"])
+      commit = Review.command!("git", ["rev-parse", "HEAD"]) |> String.trim()
+      hex = fn _, _, _, dest -> File.cp!(package, dest); "fixture" end
+      fetch = fn url, dest ->
+        if String.ends_with?(url, ".sign"), do: File.write!(dest, "signature fixture"), else: File.cp!(fixture, dest)
+      end
+
+      Review.prepare(out, "repo", "tag", commit, hex)
+      original = Path.join(out, "source-preparation/SHA256SUMS")
+      before = File.read!(original)
+      opts = [trusted_digest: nil, cache: tmp, download: fetch, hex_download: hex]
+      Review.prepare_all(out, "repo", "tag", commit, opts)
+      dest = Path.join(out, "buildroot-source-preparation")
+      report = File.read!(Path.join(dest, "BUILDROOT-REVIEW.txt"))
+      assert report =~ "UNVERIFIED"
+      assert report =~ "matched local build cache"
+      assert File.read!(Path.join(dest, "COPYING")) == "GPL fixture"
+      assert File.read!(Path.join(dest, "NERVES-BR-FILES.txt")) =~ "patches/buildroot/0001-test.patch"
+      assert File.read!(original) == before
+
+      offline = fn _, _ -> flunk("unexpected Buildroot download") end
+      opts = Keyword.merge(opts, download: offline, trusted_digest: expected)
+      Review.prepare_all(out, "repo", "tag", commit, opts)
+      assert File.read!(Path.join(dest, "BUILDROOT-REVIEW.txt")) == report
+
+      assert_raise RuntimeError, fn ->
+        Review.prepare_all(out, "repo", "tag", commit, Keyword.put(opts, :trusted_digest, String.duplicate("0", 64)))
+      end
+
+      File.write!(fixture, "different cache")
+      assert_raise RuntimeError, fn -> Review.prepare_all(out, "repo", "tag", commit, opts) end
+      File.write!(Path.join(dest, "COPYING"), "tampered")
+      assert_raise RuntimeError, fn -> Review.prepare_all(out, "repo", "tag", commit, opts) end
+    end)
+  end
 end

@@ -345,10 +345,221 @@ defmodule ReleaseLicenseReview do
     IO.puts(Path.join(dest, "SOURCE-REVIEW.txt"))
   end
 
+  defp regular_file!(path) do
+    case File.lstat(path) do
+      {:ok, %{type: :regular}} -> path
+      _ -> raise "通常ファイルが必要です: #{path}"
+    end
+  end
+
+  defp directory!(path) do
+    case File.lstat(path) do
+      {:ok, %{type: :directory}} -> path
+      _ -> raise "通常ディレクトリが必要です: #{path}"
+    end
+  end
+
+  defp checksums(dir, names) do
+    names |> Enum.sort() |> Enum.map_join("", fn name ->
+      "#{digest!(regular_file!(Path.join(dir, name)))}  #{name}\n"
+    end)
+  end
+
+  defp verify_directory!(dir, names) do
+    directory!(dir)
+    unless Enum.sort(File.ls!(dir)) == Enum.sort(["SHA256SUMS" | names]) do
+      raise "準備資料のファイル構成が不正です: #{dir}"
+    end
+
+    unless File.read!(regular_file!(Path.join(dir, "SHA256SUMS"))) == checksums(dir, names) do
+      raise "準備資料の SHA-256 不一致: #{dir}"
+    end
+  end
+
+  defp publish_directory!(staging, dest) do
+    ensure_absent!(dest)
+    command!("mv", ["-T", "--no-clobber", "--", staging, dest])
+    if File.exists?(staging), do: raise("既存の準備資料は上書きしません: #{dest}")
+  end
+
+  defp prepare_inputs!(out, repo, tag, commit, download) do
+    dest = Path.join(out, "source-preparation")
+    lock = command!("git", ["show", "#{commit}:mix.lock"])
+    packages = locked_packages(lock)
+
+    case File.lstat(dest) do
+      {:error, :enoent} -> prepare(out, repo, tag, commit, download)
+      {:ok, %{type: :directory}} -> :ok
+      _ -> raise "既存の準備資料が不正です: #{dest}"
+    end
+
+    names = ["system-source.tar.gz", "mix.lock", "SOURCE-REVIEW.txt"] ++
+      Enum.map(packages, fn {pkg, {ver, _}} -> "#{pkg}-#{ver}.tar" end)
+    verify_directory!(dest, names)
+
+    unless File.read!(Path.join(dest, "mix.lock")) == lock do
+      raise "準備済み mix.lock と release commit が一致しません"
+    end
+
+    report = File.read!(Path.join(dest, "SOURCE-REVIEW.txt"))
+    unless String.starts_with?(report, "Repository: #{repo}\nTag: #{tag}\nCommit: #{commit}\n") do
+      raise "準備済み source report の対象が一致しません"
+    end
+
+    for {pkg, {ver, digest}} <- packages do
+      verify_digest!(Path.join(dest, "#{pkg}-#{ver}.tar"), digest)
+    end
+
+    IO.puts("既存の source-preparation を検証: #{dest}")
+    {ver, digest} = Map.fetch!(packages, "nerves_system_br")
+    {Path.join(dest, "nerves_system_br-#{ver}.tar"), digest}
+  end
+
+  defp buildroot_inputs!(package, out) do
+    version = buildroot_version(package)
+
+    unless Regex.match?(~r/\A20[0-9]{2}\.[0-9]{2}(?:\.[0-9]+)?\z/, version) do
+      raise "公式 release archive に対応していない Buildroot version: #{version}"
+    end
+
+    files = temp_dir!(out, ".br-inputs", fn tmp ->
+      inner = Path.join(tmp, "contents.tar.gz")
+      File.write!(inner, member!(package, inventory(package, false), "contents.tar.gz", false, 64 * 1024 * 1024))
+      entries = inventory(inner)
+      regular = available_files(entries)
+
+      for name <- ["create-build.sh", "scripts/download-buildroot.sh", "scripts/buildroot-state.sh"] do
+        unless MapSet.member?(regular, name), do: raise("Nerves System BR の script が不足: #{name}")
+      end
+
+      patches = regular |> Enum.filter(&(String.starts_with?(&1, "patches/buildroot/") and String.ends_with?(&1, ".patch")))
+      if patches == [], do: raise("Nerves System BR の Buildroot patch が不足")
+
+      regular |> Enum.filter(&Regex.match?(~r/\A(?:patches\/|scripts\/|LICENSES\/)|\A(?:create-build\.sh|nerves\.mk|external\.mk|Config\.in)\z/, &1))
+      |> Enum.sort() |> Enum.map_join("", &(&1 <> "\n"))
+    end)
+
+    legal = Path.join(out, "buildroot-legal-info.tar.gz")
+    config = member!(legal, inventory(legal), "buildroot.config")
+    if String.trim(config) == "", do: raise("buildroot.config が空です")
+    {version, files, config}
+  end
+
+  def download_buildroot(url, dest) do
+    command!("curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+      "--proto-redir", "=https", "--connect-timeout", "30", "--max-time", "600", "--output", dest, url])
+  end
+
+  defp trusted_digest!(nil), do: nil
+  defp trusted_digest!(digest) do
+    unless Regex.match?(~r/\A[0-9a-fA-F]{64}\z/, digest), do: raise("NERVES_BUILDROOT_SHA256 の形式が不正です")
+    String.downcase(digest)
+  end
+
+  defp verify_buildroot_digest!(path, expected) do
+    if expected && digest!(path) != expected, do: raise("Buildroot の信頼済み SHA-256 不一致: #{path}")
+  end
+
+  defp compare_build_cache!(path, cache) do
+    cached = Path.join(cache, Path.basename(path))
+
+    case File.stat(cached) do
+      {:error, :enoent} -> "not available"
+      {:ok, %{type: :regular}} ->
+        unless digest!(cached) == digest!(path), do: raise("Buildroot の cache と取得 archive が一致しません: #{cached}")
+        "matched local build cache"
+      _ -> raise "Buildroot cache を確認できません: #{cached}"
+    end
+  end
+
+  defp verify_buildroot_files!(dir, filename, version, files, config, expected, cache) do
+    archive = Path.join(dir, filename)
+    verify_buildroot_digest!(archive, expected)
+    cache_result = compare_build_cache!(archive, cache)
+    license = member!(archive, inventory(archive), "buildroot-#{version}/COPYING")
+    if String.trim(license) == "", do: raise("Buildroot COPYING が空です")
+
+    unless File.read!(regular_file!(Path.join(dir, "COPYING"))) == license and
+           File.read!(regular_file!(Path.join(dir, "buildroot.config"))) == config and
+           File.read!(regular_file!(Path.join(dir, "NERVES-BR-FILES.txt"))) == files do
+      raise "Buildroot 準備資料と元 archive / 設定が一致しません"
+    end
+
+    if File.stat!(regular_file!(Path.join(dir, filename <> ".sign"))).size == 0 do
+      raise "Buildroot の detached signature が空です"
+    end
+
+    cache_result
+  end
+
+  def prepare_all(out, repo, tag, commit, opts \\ []) do
+    expected = trusted_digest!(Keyword.get(opts, :trusted_digest, System.get_env("NERVES_BUILDROOT_SHA256")))
+    cache = Keyword.get(opts, :cache, System.get_env("NERVES_BR_DL_DIR") || Path.join(System.user_home!(), ".nerves/dl"))
+    download = Keyword.get(opts, :download, &download_buildroot/2)
+    hex_download = Keyword.get(opts, :hex_download, &download_hex/4)
+    {package, package_digest} = prepare_inputs!(out, repo, tag, commit, hex_download)
+    {version, files, config} = buildroot_inputs!(package, out)
+    filename = "buildroot-#{version}.tar.gz"
+    url = "https://buildroot.org/downloads/#{filename}"
+    dest = Path.join(out, "buildroot-source-preparation")
+    names = [filename, filename <> ".sign", "COPYING", "buildroot.config", "NERVES-BR-FILES.txt", "BUILDROOT-REVIEW.txt"]
+    identity = "Repository: #{repo}\nTag: #{tag}\nCommit: #{commit}\nBuildroot: #{version}\nNerves System BR SHA-256: #{package_digest}\n"
+
+    case File.lstat(dest) do
+      {:error, :enoent} ->
+        temp_dir!(out, ".buildroot", fn tmp ->
+          staging = Path.join(tmp, "buildroot-source-preparation")
+          File.mkdir!(staging)
+          archive = Path.join(staging, filename)
+          download.(url, archive)
+          regular_file!(archive)
+          verify_buildroot_digest!(archive, expected)
+          download.(url <> ".sign", Path.join(staging, filename <> ".sign"))
+          File.write!(Path.join(staging, "COPYING"), member!(archive, inventory(archive), "buildroot-#{version}/COPYING"))
+          File.write!(Path.join(staging, "buildroot.config"), config)
+          File.write!(Path.join(staging, "NERVES-BR-FILES.txt"), files)
+          cache_result = verify_buildroot_files!(staging, filename, version, files, config, expected, cache)
+          auth = if expected, do: "matched maintainer-supplied trusted SHA-256", else: "UNVERIFIED - detached signature requires trusted key verification"
+
+          lines = [
+            "Status: INCOMPLETE - MANUAL REVIEW REQUIRED",
+            "Source: #{url}",
+            "Signature: #{url}.sign",
+            "Archive SHA-256: #{digest!(archive)}",
+            "Upstream authentication: #{auth}",
+            "Build cache comparison: #{cache_result}",
+            "Nerves patches / scripts: ../source-preparation/#{Path.basename(package)} (Hex lock verified)",
+            "NERVES-BR-FILES.txt は上記 package 内の確認対象一覧。patch は未適用。",
+            "buildroot.config は検証済み legal-info archive から取得。",
+            "SHA256SUMS はローカル整合性の記録。信頼済み digest や署名検証の代わりにはならない。",
+            "toolchain、localedef、firmware、実際の対応関係と公開判断は別途確認。"
+          ]
+
+          File.write!(Path.join(staging, "BUILDROOT-REVIEW.txt"), identity <> Enum.join(lines, "\n") <> "\n")
+          File.write!(Path.join(staging, "SHA256SUMS"), checksums(staging, names))
+          publish_directory!(staging, dest)
+        end)
+
+      {:ok, %{type: :directory}} ->
+        verify_directory!(dest, names)
+        unless String.starts_with?(File.read!(Path.join(dest, "BUILDROOT-REVIEW.txt")), identity) do
+          raise "既存の Buildroot report の対象が一致しません"
+        end
+        verify_buildroot_files!(dest, filename, version, files, config, expected, cache)
+        IO.puts("既存の buildroot-source-preparation を検証: #{dest}")
+
+      _ -> raise "既存の Buildroot 準備資料が不正です: #{dest}"
+    end
+
+    IO.puts(Path.join(dest, "BUILDROOT-REVIEW.txt"))
+    if expected, do: IO.puts("Buildroot: trusted SHA-256 matched"),
+      else: IO.puts("Buildroot: upstream signature verification still required (unless separately verified)")
+  end
+
   def main(args) do
     case args do
       ["review", out, portable, repo, tag, commit] -> review(out, portable, repo, tag, commit)
-      ["prepare", out, _portable, repo, tag, commit] -> prepare(out, repo, tag, commit)
+      ["prepare", out, _portable, repo, tag, commit] -> prepare_all(out, repo, tag, commit)
       _ -> raise "usage: license_review.exs {review|prepare} out portable repo tag commit"
     end
   end

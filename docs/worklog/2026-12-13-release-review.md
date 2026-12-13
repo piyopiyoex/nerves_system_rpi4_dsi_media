@@ -18,3 +18,7 @@ Buildroot の WARNING は両機種とも Buildroot 本体未保存、external to
 ## 実 asset を使った補助ツールの検証
 
 両機種で Elixir 版の release-license-review と release-source-prepare が正常終了し、元タグの source archive と lock checksum 照合済み Hex package を取得した。報告書では同じ source が Pi 3 の target 側、Pi 4 の host 側で不足候補になった。[Buildroot 2026.05 の収集処理](https://github.com/buildroot/buildroot/blob/2026.05/package/pkg-generic.mk#L1168-L1183) は hardlink-or-copy を使用する。従来の判定が hard link を除外していたため、archive 内で一意な通常ファイルに解決できる hard link を認識するよう修正した。実 archive の link 表記と修正後の結果は要再確認。source の完全性・再配布条件・公開承認は未完了。
+
+## Buildroot 本体の補完方針
+
+元タグの nerves_system_br 1.34.0 が Buildroot 2026.05 を指定し、Nerves の patch と構築 script を同じ Hex package に含むことを上流実装から確認した。公式配布 archive と detached signature を別ディレクトリに収集する。既存資料・cache は照合し、署名認証は信頼できる鍵または独立した digest が得られるまで未完了とする。実 asset での追加収集と署名確認は未実施。
