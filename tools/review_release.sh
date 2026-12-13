@@ -121,7 +121,7 @@ case "$mode" in
         verify
         action=review
         [[ "$mode" != source-prepare ]] || action=prepare
-        python3 tools/license_review.py "$action" "$out" "$portable" "$repo" "$tag" "$head"
+        python3 -B "$(dirname "${BASH_SOURCE[0]}")/license_review.py" "$action" "$out" "$portable" "$repo" "$tag" "$head"
         ;;
     review)
         download
