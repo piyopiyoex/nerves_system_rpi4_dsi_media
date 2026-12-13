@@ -19,6 +19,7 @@ DSI 表示装置の利用、Scenic による画面描画、RTSP カメラ映像�
 配布時はマージ済みの保守ブランチ（例: `v2.1`）で CI が成功した後に `just release-notes`、`just release-check`、`just release-github` を使用します。タグ push 後の CI が draft GitHub Release を準備します。
 
 - [システムの構築とリリース](docs/system-release.md)
+- [上流 Nerves システムの更新・リリース手順](docs/upstream-maintenance.md)
 - [GitHub Releases](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/releases)
 
 以下は、もとの `nerves_system_rpi4` の README です。
