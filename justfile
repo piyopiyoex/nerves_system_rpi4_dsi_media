@@ -114,7 +114,7 @@ bootstrap_version := "1.15.0"
     bash -n tools/review_release.sh
     bash -n tools/test_review_release.sh
     bash tools/test_review_release.sh
-    python3 -B tools/test_license_review.py
+    elixir tools/test_license_review.exs
 
 # VERSION に対応する CHANGELOG の内容を表示する。
 @release-notes:

@@ -6,7 +6,7 @@ GitHub Release の portable system は実行ファイルやライブラリを含
 
 ## 手順
 
-Linux、Git、gh（認証済み）、just、Python 3.11 以上を使用する。保守ブランチから実行し、対象 VERSION のタグと CI を確認する。
+Linux、Git、gh（認証済み）、just、Elixir / Erlang（システム構築と同じ環境）、GNU tar、curl を使用する。追加の言語ランタイム・Hex package は不要。保守ブランチから実行し、対象 VERSION のタグと CI を確認する。
 
 ```sh
 just release-status
@@ -23,7 +23,7 @@ just release-source-prepare
 | portable-files.txt | portable archive 内の path 一覧（入れ子の filesystem は未展開） |
 | source-preparation/ | タグのソース、mix.lock、checksum を照合した Hex package、未収集事項と SHA256SUMS |
 
-レポートは archive 内の通常ファイルの存在を確認する。manifest の標準 path 規則に合わないものは確認候補になる。ファイル名の存在だけで正しいソースか、完全な対応ソースか、再配布が可能かは判断しない。処理失敗時には以前のレポートが残る場合があるため、終了コードを確認する。
+レポートは GNU tar の一覧から archive 内の通常ファイルの存在を確認する。Buildroot manifest の 1 package / 1 行の CSV 形式を扱い、壊れた行は拒否する。制御文字を含む path は tar の escape 表記を保持する。manifest の標準 path 規則に合わないものは確認候補になる。ファイル名の存在だけで正しいソースか、完全な対応ソースか、再配布が可能かは判断しない。処理失敗時には以前のレポートが残る場合があるため、終了コードを確認する。
 
 source-prepare は現在の HEAD ではなく、release tag が指す commit の mix.lock と git archive を使用する。必要な commit がローカルにない場合はタグを取得して再実行する。Hex の外部 SHA-256 checksum と一致する Nerves、nerves_system_br、toolchain wrapper の package を取得する。既存の source-preparation は上書きしない。再作成時は確認して別の保存先を使うか、既存ディレクトリを退避する。
 

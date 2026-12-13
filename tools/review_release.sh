@@ -115,13 +115,15 @@ case "$mode" in
     download) download; verify ;;
     verify) verify ;;
     license-review|source-prepare)
-        command -v python3 >/dev/null || fail "Python 3.11 以上が必要です"
-        python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail "Python 3.11 以上が必要です"
+        command -v elixir >/dev/null || fail "Elixir が必要です"
+        if [[ "$mode" == source-prepare ]]; then
+            command -v curl >/dev/null || fail "curl が必要です"
+        fi
         download
         verify
         action=review
         [[ "$mode" != source-prepare ]] || action=prepare
-        python3 -B "$(dirname "${BASH_SOURCE[0]}")/license_review.py" "$action" "$out" "$portable" "$repo" "$tag" "$head"
+        elixir "$(dirname "${BASH_SOURCE[0]}")/run_license_review.exs" "$action" "$out" "$portable" "$repo" "$tag" "$head"
         ;;
     review)
         download
