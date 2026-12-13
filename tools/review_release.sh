@@ -5,7 +5,7 @@
 set -euo pipefail
 fail() { printf 'エラー: %s\n' "$*" >&2; exit 1; }
 mode=${1:-}
-[[ $# -ge 1 && $# -le 2 && "$mode" =~ ^(status|download|verify|review)$ ]] || fail "usage: bash tools/review_release.sh {status|download|verify|review} [out]"
+[[ $# -ge 1 && $# -le 2 && "$mode" =~ ^(status|download|verify|review|license-review|source-prepare)$ ]] || fail "usage: bash tools/review_release.sh {status|download|verify|review|license-review|source-prepare} [out]"
 [[ -f VERSION && -f mix.exs ]] || fail "リポジトリルートで実行してください"
 version=$(tr -d '\r\n' < VERSION)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dsi-media\.(0|[1-9][0-9]*)$ ]] || fail "VERSION の形式が不正です"
@@ -114,6 +114,17 @@ verify() {
 case "$mode" in
     download) download; verify ;;
     verify) verify ;;
+    license-review|source-prepare)
+        command -v elixir >/dev/null || fail "Elixir が必要です"
+        if [[ "$mode" == source-prepare ]]; then
+            command -v curl >/dev/null || fail "curl が必要です"
+        fi
+        download
+        verify
+        action=review
+        [[ "$mode" != source-prepare ]] || action=prepare
+        elixir "$(dirname "${BASH_SOURCE[0]}")/run_license_review.exs" "$action" "$out" "$portable" "$repo" "$tag" "$head"
+        ;;
     review)
         download
         verify

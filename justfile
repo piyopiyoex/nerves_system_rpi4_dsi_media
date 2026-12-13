@@ -114,6 +114,7 @@ bootstrap_version := "1.15.0"
     bash -n tools/review_release.sh
     bash -n tools/test_review_release.sh
     bash tools/test_review_release.sh
+    elixir tools/test_license_review.exs
 
 # VERSION に対応する CHANGELOG の内容を表示する。
 @release-notes:
@@ -180,3 +181,11 @@ bootstrap_version := "1.15.0"
 # 公開タグの commit で portable artifact を取得し checksum を検証する。
 @release-verify-published:
     bash tools/verify_release.sh
+
+# 検証済み asset のライセンス確認資料を作る（公開しない）。
+@release-license-review out="":
+    bash tools/review_release.sh license-review "$1"
+
+# タグのソースと lock checksum 照合済み Hex package を準備する（公開しない）。
+@release-source-prepare out="":
+    bash tools/review_release.sh source-prepare "$1"

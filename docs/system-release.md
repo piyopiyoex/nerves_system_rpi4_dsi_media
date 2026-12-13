@@ -90,6 +90,8 @@ VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモート�
 
 ## draft Release のレビュー
 
+詳細なライセンス確認・補足ソースの準備は [ライセンス・対応ソース確認](license-compliance.md) に従う。`just release-license-review [out]` と `just release-source-prepare [out]` は公開を行わず、人による確認資料を作成する。
+
 タグ CI の成功後に次を実行する。GitHub CLI の認証が必要で、タグや Release の変更は行わない。
 
 ```sh

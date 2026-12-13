@@ -54,10 +54,12 @@ git push -q origin v2.1 "refs/tags/$MOCK_TAG"
 
 portable=nerves_system_rpi3-portable-2.1.0-dsi-media.0-ABC1234.tar.gz
 printf 'Review README\n' > "$tmp/legal/README"
-printf 'target manifest\n' > "$tmp/legal/manifest.csv"
-printf 'host manifest\n' > "$tmp/legal/host-manifest.csv"
+header='PACKAGE,VERSION,LICENSE,LICENSE FILES,SOURCE ARCHIVE,SOURCE SITE,DEPENDENCIES WITH LICENSES'
+printf '%s\n%s\n' "$header" 'target manifest,1,unknown,,missing.tar.gz,https://example.invalid,' > "$tmp/legal/manifest.csv"
+printf '%s\n%s\n' "$header" 'host manifest,1,MIT,COPYING,not saved,not saved,' > "$tmp/legal/host-manifest.csv"
+printf 'BR2_SHARED_LIBS=y\n# BR2_PACKAGE_FFMPEG_NONFREE is not set\n' > "$tmp/legal/buildroot.config"
 tar -czf "$MOCK_ASSETS/buildroot-legal-info.tar.gz" -C "$tmp/legal" .
-printf 'portable fixture\n' > "$MOCK_ASSETS/$portable"
+tar -czf "$MOCK_ASSETS/$portable" -C "$tmp/work" VERSION
 (cd "$MOCK_ASSETS" && sha256sum "$portable" > SHA256SUMS && sha256sum buildroot-legal-info.tar.gz > legal-info.SHA256SUMS)
 expect_fail() {
     if "$@" > "$tmp/stdout" 2> "$tmp/stderr"; then
@@ -81,6 +83,12 @@ bash "$helper" review "$tmp/out"
 grep -q 'Review README' "$tmp/out/review.txt"
 grep -q 'target manifest' "$tmp/out/review.txt"
 grep -q 'host manifest' "$tmp/out/review.txt"
+bash "$helper" license-review "$tmp/out"
+grep -q 'MANUAL REVIEW REQUIRED' "$tmp/out/license-review.txt"
+grep -q 'source not found at expected path' "$tmp/out/license-review.txt"
+grep -q 'BR2_SHARED_LIBS=y' "$tmp/out/license-review.txt"
+grep -qx 'VERSION' "$tmp/out/portable-files.txt"
+[[ "$(wc -l < "$MOCK_LOG")" -eq 4 ]]
 printf 'corrupt\n' >> "$tmp/out/$portable"
 expect_fail bash "$helper" verify "$tmp/out"
 expect_fail bash "$helper" download "$tmp/out"
