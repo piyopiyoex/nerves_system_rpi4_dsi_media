@@ -16,7 +16,7 @@ defmodule ReleaseLicenseReview do
   end
 
   # GNU tar に archive を走査させ、ファイル本体を BEAM のメモリに読み込まない。
-  # 固定 locale・escape 表記。リンク等を通常ファイルとして数えない。
+  # 固定 locale・escape 表記。通常ファイルと hard link を区別する。
   def inventory(path, compressed \\ true) do
     mode = if compressed, do: "-tvzf", else: "-tvf"
 
@@ -26,20 +26,60 @@ defmodule ReleaseLicenseReview do
     |> Enum.map(fn line ->
       case Regex.run(~r/^(\S)\S{9}\s+\S+\s+(\d+(?:,\s*\d+)?)\s+\d{4}-\d\d-\d\d\s+\d\d:\d\d:\d\d(?:\.\d+)?\s+(.*)$/, line) do
         [_, kind, size, raw] ->
-          name =
+          {name, hardlink} =
             case kind do
-              "l" -> raw |> String.split(" -> ", parts: 2) |> hd()
-              "h" -> raw |> String.split(" link to ", parts: 2) |> hd()
-              _ -> raw
+              "l" -> {raw |> String.split(" -> ", parts: 2) |> hd(), nil}
+              "h" ->
+                case String.split(raw, " link to ") do
+                  [name, target] -> {name, String.replace_prefix(target, "./", "")}
+                  _ -> {raw, nil}
+                end
+
+              _ -> {raw, nil}
             end
 
           %{name: String.replace_prefix(name, "./", ""), raw: name, regular: kind == "-",
-            size: if(kind == "-", do: String.to_integer(size), else: 0)}
+            hardlink: hardlink, size: if(kind == "-", do: String.to_integer(size), else: 0)}
 
         _ ->
           raise "archive inventory の形式が不正です: #{inspect(line)}"
       end
     end)
+  end
+
+  # Buildroot は host / target の同一 source を hardlink-or-copy で保存する。
+  # archive 内の一意な通常ファイルに解決できる hard link のみ収録済みとする。
+  # tar の escape 表記や区切り文字が曖昧な path は推測で解決しない。
+  def available_files(entries) do
+    by_name = Enum.group_by(entries, & &1.name)
+
+    by_name
+    |> Map.keys()
+    |> Enum.filter(&available?(&1, by_name, MapSet.new()))
+    |> MapSet.new()
+  end
+
+  defp available?(name, entries, seen) do
+    if MapSet.member?(seen, name) do
+      false
+    else
+      case Map.get(entries, name) do
+        [%{regular: true}] ->
+          true
+
+        [%{hardlink: target}] when is_binary(target) ->
+          safe_link_path?(name) and safe_link_path?(target) and
+            available?(target, entries, MapSet.put(seen, name))
+
+        _ ->
+          false
+      end
+    end
+  end
+
+  defp safe_link_path?(path) do
+    Regex.match?(~r/\A[A-Za-z0-9._+@\/-]+\z/, path) and
+      Enum.all?(String.split(path, "/"), &(&1 not in ["", ".", ".."]))
   end
 
   def member!(path, entries, name, compressed \\ true, limit \\ @limit) do
@@ -151,7 +191,7 @@ defmodule ReleaseLicenseReview do
     archive = Path.join(out, "buildroot-legal-info.tar.gz")
     entries = inventory(archive)
     metadata = Map.new(@metadata, &{&1, member!(archive, entries, &1)})
-    regular = entries |> Enum.filter(& &1.regular) |> MapSet.new(& &1.name)
+    regular = available_files(entries)
     portable_entries = inventory(Path.join(out, portable))
 
     warnings = metadata["README"] |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "WARNING:"))

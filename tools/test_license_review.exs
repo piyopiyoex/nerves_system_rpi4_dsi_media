@@ -86,6 +86,62 @@ defmodule ReleaseLicenseReviewTest do
     assert_raise RuntimeError, fn -> Review.member!(path, entries, "README") end
   end
 
+  test "Buildroot host and target source hard links are both available", %{tmp: tmp} do
+    root = Path.join(tmp, "legal")
+    source = "sources/ncurses-6.6/ncurses.tar.gz"
+    host = "host-sources/ncurses-6.6/ncurses.tar.gz"
+
+    for name <- [source, host] do
+      File.mkdir_p!(Path.dirname(Path.join(root, name)))
+    end
+
+    File.write!(Path.join(root, source), "same source")
+    Review.command!("ln", [Path.join(root, source), Path.join(root, host)])
+
+    for order <- [[source, host], [host, source]] do
+      path = Path.join(tmp, "hardlinks.tar.gz")
+      Review.command!("tar", ["-czf", path, "-C", root | Enum.map(order, &("./" <> &1))])
+      entries = Review.inventory(path)
+      assert Enum.count(entries, & &1.regular) == 1
+      assert Enum.any?(entries, &is_binary(&1.hardlink))
+      available = Review.available_files(entries)
+      assert MapSet.member?(available, source)
+      assert MapSet.member?(available, host)
+
+      manifest = @header <> "ncurses,6.6,MIT,,ncurses.tar.gz,site,\n"
+
+      for is_host <- [false, true] do
+        [{_, _, _, _, _, flags}] = Review.findings(manifest, available, is_host)
+        refute "source not found at expected path" in flags
+        assert "license files not specified" in flags
+      end
+    end
+  end
+
+  test "broken, circular, ambiguous and unsafe hard links remain unavailable" do
+    regular = fn name -> %{name: name, regular: true, hardlink: nil} end
+    link = fn name, target -> %{name: name, regular: false, hardlink: target} end
+
+    entries = [
+      regular.("source"),
+      regular.("duplicate"),
+      regular.("duplicate"),
+      link.("valid", "source"),
+      link.("chain", "valid"),
+      link.("missing", "absent"),
+      link.("cycle-a", "cycle-b"),
+      link.("cycle-b", "cycle-a"),
+      link.("ambiguous", "duplicate"),
+      link.("unsafe", "../source"),
+      link.("absolute", "/source"),
+      link.("escaped", "source\\n"),
+      %{name: "symlink", regular: false, hardlink: nil},
+      link.("via-symlink", "symlink")
+    ]
+
+    assert Review.available_files(entries) == MapSet.new(["source", "valid", "chain"])
+  end
+
   test "tagged source preparation verifies checksums and refuses overwrite", %{tmp: tmp} do
     inner = Path.join(tmp, "contents.tar.gz")
     archive(inner, %{"create-build.sh" => "NERVES_BR_VERSION=2026.05\n"})

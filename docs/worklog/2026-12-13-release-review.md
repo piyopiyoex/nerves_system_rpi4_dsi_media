@@ -14,3 +14,7 @@ Buildroot の WARNING は両機種とも Buildroot 本体未保存、external to
 元の mix.lock と上流スクリプトから Nerves 1.14.3、nerves_system_br 1.34.0、Buildroot 2026.05、toolchain 15.3.0 を特定した。[Buildroot version](https://github.com/nerves-project/nerves_system_br/blob/v1.34.0/create-build.sh)、[toolchain versions](https://github.com/nerves-project/toolchains/blob/v15.3.0/configs/toolchain_versions.exs) を参照。ツールチェーンの glibc 2.43 と host localedef の glibc revision は区別する。
 
 公開判断は未完了。元の release tag と archive は変更しない。実際の配布用対応ソース、firmware の条件、実機・公開後取得確認は別途実施する。[確認手順](../license-compliance.md) を追加する。
+
+## 実 asset を使った補助ツールの検証
+
+両機種で Elixir 版の release-license-review と release-source-prepare が正常終了し、元タグの source archive と lock checksum 照合済み Hex package を取得した。報告書では同じ source が Pi 3 の target 側、Pi 4 の host 側で不足候補になった。[Buildroot 2026.05 の収集処理](https://github.com/buildroot/buildroot/blob/2026.05/package/pkg-generic.mk#L1168-L1183) は hardlink-or-copy を使用する。従来の判定が hard link を除外していたため、archive 内で一意な通常ファイルに解決できる hard link を認識するよう修正した。実 archive の link 表記と修正後の結果は要再確認。source の完全性・再配布条件・公開承認は未完了。
