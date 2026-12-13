@@ -22,3 +22,9 @@ Buildroot の WARNING は両機種とも Buildroot 本体未保存、external to
 ## Buildroot 本体の補完方針
 
 元タグの nerves_system_br 1.34.0 が Buildroot 2026.05 を指定し、Nerves の patch と構築 script を同じ Hex package に含むことを上流実装から確認した。公式配布 archive と detached signature を別ディレクトリに収集する。既存資料・cache は照合し、署名認証は信頼できる鍵または独立した digest が得られるまで未完了とする。実 asset での追加収集と署名確認は未実施。
+
+## 上流準拠への方針変更
+
+両機種の実 asset で #8 の hard link 修正と #9 の Buildroot 追加収集・再実行に成功した。Buildroot archive SHA-256 は両機種とも 5b466496a849716da3b23565425dded19656a998a83c7239b30e06fa3d56e19f で、ローカル cache と一致した。署名認証は未完了。#10 の toolchain 調査では実 binary 設定と wrapper の Bison version metadata に不一致があり停止した。
+
+公式 Nerves v2.1.0 は source / all / legal-info と GitHub Release を使用し、共有 CI action で source mirror を維持している。本 fork は独自の toolchain を開発しないため、自前の監査・収集機能を維持しない方針へ変更した。#10 は採用せず、#8・#9 の独自補助ツールは削除する。既存の資料、タグ、asset、Git 履歴は保持し、標準 legal-info と手動の配布前チェックを利用する。公開判断と未解決事項は継続する。
