@@ -5,7 +5,7 @@
 set -euo pipefail
 fail() { printf 'エラー: %s\n' "$*" >&2; exit 1; }
 mode=${1:-}
-[[ $# -ge 1 && $# -le 2 && "$mode" =~ ^(status|download|verify|review)$ ]] || fail "usage: bash tools/review_release.sh {status|download|verify|review} [out]"
+[[ $# -ge 1 && $# -le 2 && "$mode" =~ ^(status|download|verify|review|license-review|source-prepare)$ ]] || fail "usage: bash tools/review_release.sh {status|download|verify|review|license-review|source-prepare} [out]"
 [[ -f VERSION && -f mix.exs ]] || fail "リポジトリルートで実行してください"
 version=$(tr -d '\r\n' < VERSION)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dsi-media\.(0|[1-9][0-9]*)$ ]] || fail "VERSION の形式が不正です"
@@ -114,6 +114,15 @@ verify() {
 case "$mode" in
     download) download; verify ;;
     verify) verify ;;
+    license-review|source-prepare)
+        command -v python3 >/dev/null || fail "Python 3.11 以上が必要です"
+        python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail "Python 3.11 以上が必要です"
+        download
+        verify
+        action=review
+        [[ "$mode" != source-prepare ]] || action=prepare
+        python3 tools/license_review.py "$action" "$out" "$portable" "$repo" "$tag" "$head"
+        ;;
     review)
         download
         verify
