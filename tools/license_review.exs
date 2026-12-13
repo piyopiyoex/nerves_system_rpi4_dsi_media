@@ -166,7 +166,7 @@ defmodule ReleaseLicenseReview do
     end
   end
 
-  defp temp_dir!(parent, prefix, fun) do
+  def temp_dir!(parent, prefix, fun) do
     tmp = command!("mktemp", ["-d", Path.join(parent, prefix <> ".XXXXXX")]) |> String.trim_trailing("\n")
 
     try do
@@ -345,7 +345,7 @@ defmodule ReleaseLicenseReview do
     IO.puts(Path.join(dest, "SOURCE-REVIEW.txt"))
   end
 
-  defp regular_file!(path) do
+  def regular_file!(path) do
     case File.lstat(path) do
       {:ok, %{type: :regular}} -> path
       _ -> raise "通常ファイルが必要です: #{path}"
@@ -359,13 +359,13 @@ defmodule ReleaseLicenseReview do
     end
   end
 
-  defp checksums(dir, names) do
+  def checksums(dir, names) do
     names |> Enum.sort() |> Enum.map_join("", fn name ->
       "#{digest!(regular_file!(Path.join(dir, name)))}  #{name}\n"
     end)
   end
 
-  defp verify_directory!(dir, names) do
+  def verify_directory!(dir, names) do
     directory!(dir)
     unless Enum.sort(File.ls!(dir)) == Enum.sort(["SHA256SUMS" | names]) do
       raise "準備資料のファイル構成が不正です: #{dir}"
@@ -376,7 +376,7 @@ defmodule ReleaseLicenseReview do
     end
   end
 
-  defp publish_directory!(staging, dest) do
+  def publish_directory!(staging, dest) do
     ensure_absent!(dest)
     command!("mv", ["-T", "--no-clobber", "--", staging, dest])
     if File.exists?(staging), do: raise("既存の準備資料は上書きしません: #{dest}")

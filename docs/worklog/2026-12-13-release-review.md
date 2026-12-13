@@ -22,3 +22,7 @@ Buildroot の WARNING は両機種とも Buildroot 本体未保存、external to
 ## Buildroot 本体の補完方針
 
 元タグの nerves_system_br 1.34.0 が Buildroot 2026.05 を指定し、Nerves の patch と構築 script を同じ Hex package に含むことを上流実装から確認した。公式配布 archive と detached signature を別ディレクトリに収集する。既存資料・cache は照合し、署名認証は信頼できる鍵または独立した digest が得られるまで未完了とする。実 asset での追加収集と署名確認は未実施。
+
+## Toolchain source の補完方針
+
+nerves-project/toolchains v15.3.0 の template/build.sh.eex と wrapper package の構成を確認した。元 binary に ct-ng.config / ct-ng.defconfig / nerves-toolchain.tag が含まれる。固定 Crosstool-NG commit の packages 内に component の SHA-256 がある。追加 bootstrap 依存を避け、実設定と wrapper README を照合し、固定 commit の checksum に基づいて source を収集する方針とした。実 archive 検証と公開判断は未実施。

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 Code.require_file("license_review.exs", __DIR__)
+Code.require_file("toolchain_review.exs", __DIR__)
 ExUnit.start()
 
 defmodule ReleaseLicenseReviewTest do
@@ -254,6 +255,127 @@ defmodule ReleaseLicenseReviewTest do
       assert_raise RuntimeError, fn -> Review.prepare_all(out, "repo", "tag", commit, opts) end
       File.write!(Path.join(dest, "COPYING"), "tampered")
       assert_raise RuntimeError, fn -> Review.prepare_all(out, "repo", "tag", commit, opts) end
+    end)
+  end
+  test "toolchain sources use resolved versions and pinned checksum metadata", %{tmp: tmp} do
+    alias ReleaseToolchainReview, as: Toolchain
+    readme = """
+    | GCC | 15.3.0 | `GPL-3.0-or-later` |
+    | binutils | 2.46.1 | `GPL-3.0-or-later` |
+    | Linux headers | 6.0.12 | `GPL-2.0-only WITH Linux-syscall-note` |
+    | glibc | 2.43 | `LGPL-2.1-or-later` |
+    """
+    config = """
+    CT_GCC_VERSION="15.3.0"
+    CT_BINUTILS_VERSION="2.46.1"
+    CT_LINUX_VERSION="6.0.12"
+    CT_GLIBC_VERSION="2.43"
+    CT_EXTRA_VERSION="1"
+    """
+    {components, extra} = Toolchain.components(readme, config)
+    assert length(components) == 4
+    assert extra == ["CT_EXTRA_VERSION"]
+    assert_raise RuntimeError, fn -> Toolchain.components(readme, String.replace(config, "15.3.0", "15.2.0")) end
+
+    source = Path.join(tmp, "gcc-15.3.0.tar.xz")
+    File.write!(source, "fixture")
+    digest = Review.digest!(source)
+    checksum = "sha256 gcc-15.3.0.tar.xz #{digest}\n"
+    spec = Toolchain.source_spec("gcc", "15.3.0", "GPL", checksum)
+    assert spec.url == "https://ftp.gnu.org/gnu/gcc/gcc-15.3.0/gcc-15.3.0.tar.xz"
+    assert spec.sha == digest
+    assert_raise RuntimeError, fn -> Toolchain.source_spec("gcc", "15.3.0", "GPL", checksum <> checksum) end
+    assert_raise RuntimeError, fn -> Toolchain.source_spec("gcc", "15.3.0", "GPL", "") end
+
+    dest = Path.join(tmp, "copy")
+    Toolchain.collect_source!(spec, dest, [tmp], fn _, _ -> flunk("unexpected download") end)
+    assert File.read!(dest) == "fixture"
+    Toolchain.collect_source!(spec, dest, [], fn _, file -> File.write!(file, "fixture") end)
+    assert_raise RuntimeError, fn ->
+      Toolchain.collect_source!(spec, dest, [], fn _, file -> File.write!(file, "corrupt") end)
+    end
+  end
+  test "toolchain preparation reads original nested binary and reuses verified materials", %{tmp: tmp} do
+    alias ReleaseToolchainReview, as: Toolchain
+    pkg = "nerves_toolchain_test"
+    pin = String.duplicate("a", 40)
+    version = "1.0.0"
+    readme = """
+    | GCC | 15.3.0 | `GPL-3.0-or-later` |
+    | binutils | 2.46.1 | `GPL-3.0-or-later` |
+    | Linux headers | 6.0.12 | `GPL-2.0-only WITH Linux-syscall-note` |
+    | glibc | 2.43 | `LGPL-2.1-or-later` |
+    """
+    config = """
+    CT_GCC_VERSION="15.3.0"
+    CT_BINUTILS_VERSION="2.46.1"
+    CT_LINUX_VERSION="6.0.12"
+    CT_GLIBC_VERSION="2.43"
+    """
+    inner = Path.join(tmp, "contents.tar.gz")
+    archive(inner, %{"build.sh" => ~s(CTNG_TAG="#{pin}"\n), "README.md" => readme})
+    wrapper = Path.join(tmp, "wrapper.tar")
+    Review.command!("tar", ["-cf", wrapper, "-C", tmp, "contents.tar.gz"])
+    digest = Review.digest!(wrapper)
+    lock = Enum.map_join(["nerves", "nerves_system_br", pkg], "\n", fn name ->
+      ~s(  "#{name}": {:hex, :#{name}, "#{version}", "inner", [:mix], [], "hexpm", "#{digest}"},)
+    end)
+
+    binary_root = Path.join(tmp, "binary-root")
+    File.mkdir_p!(Path.join(binary_root, pkg))
+    for {name, value} <- [{"ct-ng.config", config}, {"ct-ng.defconfig", "CT_ARCH_ARM=y\n"}, {"nerves-toolchain.tag", version <> "\n"}] do
+      File.write!(Path.join([binary_root, pkg, name]), value)
+    end
+    binary_name = "#{pkg}-linux_x86_64-#{version}-ABCDEF.tar.xz"
+    binary = Path.join(tmp, binary_name)
+    Review.command!("tar", ["-cJf", binary, "-C", binary_root, pkg])
+    out = Path.join(tmp, "out")
+    File.mkdir_p!(Path.join(out, "source-preparation"))
+    File.cp!(wrapper, Path.join([out, "source-preparation", "#{pkg}-#{version}.tar"]))
+    legal = Path.join(out, "buildroot-legal-info.tar.gz")
+    archive(legal, %{
+      "manifest.csv" => @header <> "toolchain-external-custom,,unknown,,#{binary_name},site,\n",
+      "sources/toolchain-external-custom/#{binary_name}" => File.read!(binary)
+    })
+
+    component_fixture = Path.join(tmp, "source-fixture")
+    File.write!(component_fixture, "component data")
+    source_digest = Review.digest!(component_fixture)
+    {components, []} = Toolchain.components(readme, config)
+    ctng = Path.join(tmp, "ctng.tar.gz")
+    archive(ctng, Map.new(components, fn {name, v, _} ->
+      {"crosstool-ng-#{pin}/packages/#{name}/#{v}/chksum", "sha256 #{name}-#{v}.tar.xz #{source_digest}\n"}
+    end))
+
+    repo = Path.join(tmp, "repo")
+    File.mkdir!(repo)
+    File.cd!(repo, fn ->
+      Review.command!("git", ["init", "-q"])
+      File.write!("mix.lock", lock)
+      Review.command!("git", ["add", "mix.lock"])
+      Review.command!("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture"])
+      commit = Review.command!("git", ["rev-parse", "HEAD"]) |> String.trim()
+      File.write!("mix.lock", "different checkout")
+
+      fetch = fn actual, dest, _ -> assert actual == pin; File.cp!(ctng, dest) end
+      download = fn _, dest -> File.cp!(component_fixture, dest) end
+      opts = [fetch: fetch, download: download, cache: tmp, shared: nil]
+      Toolchain.prepare(out, "repo", "tag", commit, opts)
+      dest = Path.join(out, "toolchain-source-preparation")
+      report = File.read!(Path.join(dest, "TOOLCHAIN-REVIEW.txt"))
+      assert report =~ "Component archives: 4"
+      assert report =~ "INCOMPLETE"
+      assert File.read!(Path.join(dest, "ct-ng.config")) == config
+      assert File.read!(Path.join(dest, "COMPONENTS.tsv")) =~ "gcc\t15.3.0"
+      assert File.read!(Path.join(dest, "gcc-15.3.0.tar.xz")) == "component data"
+
+      offline = Keyword.merge(opts, fetch: fn _, _, _ -> flunk("unexpected git fetch") end,
+        download: fn _, _ -> flunk("unexpected download") end)
+      Toolchain.prepare(out, "repo", "tag", commit, offline)
+      assert File.read!(Path.join(dest, "TOOLCHAIN-REVIEW.txt")) == report
+
+      File.write!(Path.join(dest, "gcc-15.3.0.tar.xz"), "corrupt")
+      assert_raise RuntimeError, fn -> Toolchain.prepare(out, "repo", "tag", commit, offline) end
     end)
   end
 end
