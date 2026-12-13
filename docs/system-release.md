@@ -90,7 +90,7 @@ VERSION と CHANGELOG、対象 origin、clean な作業ツリー、リモート�
 
 ## draft Release のレビュー
 
-詳細なライセンス確認・補足ソースの準備は [ライセンス・対応ソース確認](license-compliance.md) に従う。`just release-license-review [out]` と `just release-source-prepare [out]` は公開を行わず、人による確認資料を作成する。
+ライセンス・対応ソースの確認は [配布前チェック](license-compliance.md) に従う。独自のライセンス判定・ソース収集ツールは維持しない（[ADR 0003](adr/0003-keep-release-tooling-simple.md)）。
 
 タグ CI の成功後に次を実行する。GitHub CLI の認証が必要で、タグや Release の変更は行わない。
 
@@ -101,7 +101,7 @@ just release-review
 
 既定の保存先は Git 管理外の `deploy/release-review/v<VERSION>/`。既に取得済みの asset があれば `just release-review /path/to/downloads` のように指定できる。既存ファイルは上書きせず、GitHub の asset digest と CI が生成した checksum manifest を確認する。不一致の場合は停止するため、原因を確認してから該当ファイルを手動で削除・再取得する。
 
-`review.txt` に Buildroot の README、manifest.csv、host-manifest.csv をまとめる。必要に応じて archive 内のライセンス、ソース、パッチを個別に確認する。このレポートは確認用であり、ライセンス承認を自動化するものではない。追加 asset も別途確認し、レビュー完了後に maintainer が GitHub の draft Release を手動公開する。
+`review.txt` に Buildroot の README、manifest.csv、host-manifest.csv とメディア関連設定をまとめる。必要に応じて archive 内のライセンス、ソース、パッチを個別に確認する。このレポートは確認用であり、ライセンス承認を自動化するものではない。追加 asset も別途確認し、レビュー完了後に maintainer が GitHub の draft Release を手動公開する。
 
 ## アプリから利用
 
