@@ -20,6 +20,7 @@ DSI 表示装置の利用、Scenic による画面描画、RTSP カメラ映像�
 
 - [システムの構築とリリース](docs/system-release.md)
 - [上流 Nerves システムの更新・リリース手順](docs/upstream-maintenance.md)
+- [Git 運用ガイド](docs/git-workflow.md)
 - [GitHub Releases](https://github.com/piyopiyoex/nerves_system_rpi4_dsi_media/releases)
 
 以下は、もとの `nerves_system_rpi4` の README です。

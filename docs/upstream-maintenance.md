@@ -8,6 +8,8 @@
 
 ## 1. 基本を理解する
 
+上流追従型の fork の考え方、merge の祖先関係、保守ブランチの役割は [Git 運用ガイド](git-workflow.md) を参照する。
+
 | 用語 | 意味 |
 | --- | --- |
 | upstream | 公式の Nerves システム。Linux、Buildroot、OTP、セキュリティ更新の供給元 |
