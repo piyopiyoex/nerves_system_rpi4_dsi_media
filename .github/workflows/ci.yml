@@ -226,4 +226,4 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$(tr -d '\r\n' < VERSION)"
           gh release create "$GITHUB_REF_NAME" deploy/system/* deploy/legal-info/* \
-            --verify-tag --draft --prerelease --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+            --verify-tag --draft --title "$GITHUB_REF_NAME" --notes-file release-notes.md
