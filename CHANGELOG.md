@@ -12,6 +12,87 @@ follows:
    releases, and Linux kernel updates. They're also made to fix bugs and add
    features to the build infrastructure.
 
+## v2.2.5-dsi-media.0
+
+* 上流 v2.2.5 を取り込み、Linux 6.18.65 と対応する Raspberry Pi firmware に更新。
+* Nerves 2 の container build と GitHub Actions による portable artifact / legal-info 生成へ移行。
+* Raspberry Pi 4 固有の ARM64 / Cortex-A72、DSI / DRM、FFmpeg / GStreamer 設定を維持。
+* GitHub Releases を配布先として維持し、Hex には公開しない。
+
+## v2.2.5
+
+This is a Linux kernel security release. It fixes CVE-2026-98232.
+
+* Package updates
+  * Linux 6.18.65 (Raspberry Pi kernel)
+  * rpi-firmware updated to the build that matches Linux 6.18.65
+
+## v2.2.4
+
+This is an Erlang security and bug fix release.
+
+* Package updates
+  * [nerves_system_br 1.35.5](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.35.5)
+
+## v2.2.3
+
+This is a security and bug fix release.
+
+* Package updates
+  * [nerves_system_br 1.35.4](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.35.4)
+  * [Buildroot 2026.08.2](https://lore.kernel.org/buildroot/buildroot-2026.08.2-announce-1794940330@buildroot.org/T/)
+  * [fwup 1.17.2](https://github.com/fwup-home/fwup/releases/tag/v1.17.2)
+
+## v2.2.2
+
+* Changes
+  * Use Nerves 2 to create official system artifacts. Generated artifacts work
+    on both Nerves 1 and Nerves 2 like in the previous release.
+  * Publish SHA256 checksums (checksum.exs) to Hex.pm
+
+* Updated dependencies
+  * Linux 6.18.50
+
+## v2.2.1
+
+This is a security and bug fix release.
+
+* Package updates
+  * [nerves_system_br 1.35.3](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.35.3)
+  * [Buildroot 2026.08.1](https://lore.kernel.org/buildroot/buildroot-2026.08.1-announce-1792682049@buildroot.org/T/)
+
+## v2.2.0
+
+This is a major Buildroot update with security and feature updates throughout.
+
+It does not appear that custom systems require modification for this upgrade,
+but your system might use something not tested by the officially supported ones.
+
+* Package updates
+  * [nerves_system_br 1.35.2](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.35.2)
+  * [Buildroot 2026.08](https://lore.kernel.org/buildroot/878q5hf0yd.fsf@dell.be.48ers.dk/T/)
+  * [Erlang/OTP 29.1.2](https://erlang.org/download/OTP-29.1.2.README.md)
+
+## v2.1.2
+
+This is a security and bug fix release.
+
+* Changes
+  * Allow Nerves 2 prereleases to be used
+
+* Package updates
+  * [nerves_system_br 1.34.4](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.34.4)
+
+## v2.1.1
+
+This is a security and bug fix release.
+
+* Changes
+  * Include rootfs.tar for use with Nerves 2.0 development builds (ignored by Nerves 1.x)
+
+* Package updates
+  * [nerves_system_br 1.34.1](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.34.1)
+
 ## v2.1.0-dsi-media.0
 
 * DSI/media カスタム構成の初回配布に向け、GitHub Releases の artifact site を設定。
@@ -1054,4 +1135,3 @@ the Raspberry Pi Foundation promotes 32-bit usage so that's what's used here.
   * Erlang 22.0.7
   * [nerves_system_br v1.8.4](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.8.4)
   * [nerves_toolchain_arm_unknown_linux_gnueabihf v1.2.0](https://github.com/nerves-project/toolchains/releases/tag/v1.2.0)
-

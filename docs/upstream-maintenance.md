@@ -4,11 +4,11 @@
 
 公式 Nerves システム（upstream）に追従しながら、Pi 3 / Pi 4 の独自表示・映像機能を維持する。初めて担当する人でも同じ順序で作業できるようにする。作業は 1 リポジトリずつ行い、結果をもう一方でも確認する。
 
-この手順は既存の Nerves 1 ベースの配布基盤を出発点とする。新しい上流でビルド API が変わった場合は、更新 PR 内で just / CI / 配布処理を適合させる。v2.2.5 への実際の移行は未実施である。
+この手順は v2.2.5 で導入された Nerves 2 の build API に合わせ、just / CI / 配布処理を更新している。依存の compile 確認は済んでいるが、Buildroot の container build、CI、Nerves 1 / 2 の利用側、実機での検証は別途必要。
 
 ## 1. 基本を理解する
 
-上流追従型の fork の考え方、merge の祖先関係、保守ブランチの役割は [Git 運用ガイド](git-workflow.md) を参照する。
+Git の履歴・merge・保守ブランチの考え方を初めて学ぶ場合は [Git 運用ガイド](git-workflow.md) を参照する。
 
 | 用語 | 意味 |
 | --- | --- |
@@ -47,10 +47,23 @@ git switch v2.1
 git pull --ff-only
 just info
 just upstream-setup
+gh repo set-default --view
 just upstream-check
 ```
 
-upstream-setup は Pi 3 / Pi 4 に対応する公式 remote を登録する。既存の upstream URL が異なる場合は停止する。origin は fork のままにする。GitHub 上の最新版は毎回変わるため、表示された tag を確認し、作業中に別の最新版へ勝手に変更しない。
+upstream-setup は Pi 3 / Pi 4 に対応する公式 remote を登録する。既存の upstream URL が異なる場合は停止する。origin が対象 fork と一致することを確認し、`gh repo set-default` で GitHub CLI の既定 repository を fork に設定する。`gh repo set-default --view` が Pi 3 では `piyopiyoex/nerves_system_rpi3_dsi_media`、Pi 4 では `piyopiyoex/nerves_system_rpi4_dsi_media` を表示することを確認する。設定に失敗した場合は停止する。GitHub 上の最新版は毎回変わるため、表示された tag を確認し、作業中に別の最新版へ勝手に変更しない。
+
+### GitHub の merge 設定
+
+両 fork はすべての PR を merge commit で取り込む。squash merge と rebase merge は GitHub の repository 設定で無効にする（[ADR 0002](adr/0002-track-upstream-release-tags.md)）。初回設定または設定の不一致がある場合に、管理権限を持つ maintainer が対象 fork の repository root で次を実行する。
+
+```sh
+just upstream-enforce-merge-policy
+just upstream-check-merge-policy
+just upstream-setup
+```
+
+`enforce` のみ GitHub の設定を変更する。Mix app と origin を確認し、対象 fork を明示して `gh repo edit` を実行する。既に設定が正しければ変更しない。`check` は読み取り専用であり、setup / update でも同じ検査を実施する。権限不足、API 障害、不一致があれば停止する。Pi 3 / Pi 4 の両 repository で個別に実施する。これは PR の merge や release を実行するコマンドではない。
 
 ## 3. 上流の変更点を調べる
 
@@ -100,7 +113,9 @@ update は clean な保守ブランチ、origin の先端との一致、新し�
 
 [独自カスタマイズ一覧](nerves-system-customization-details.md) と更新前の差分を参照する。必要なら Buildroot の menuconfig 等で設定を再生成して確認する。fwup の生成方法は使用中の上流版に従う。
 
-特に v2.2.5 では Nerves 2 対応、artifact checksum、source fingerprint、config/config.exs、ビルド・配布コマンドが変わる。現在の Nerves 1 用 just artifact / legal-info / release-verify-published がそのまま使えるとは限らない。上流の CI と共有 action を確認し、Hex 公開や AWS / Blacksmith への依存は追加せずに適合させる。Nerves 1 / 2 の利用側との互換性も確認する。
+v2.2.5 の build は `mix nerves.artifact.build` が提供する container task を使い、artifact archive は Nerves download directory に生成される。`just artifact` はその archive を portable release asset 用の出力先へコピーし、`mix.exs` の `build_runner_opts` で `source all legal-info` を指定し、`just legal-info` は `_build` 内の artifact workspace からレビュー資料を収集する。compiler cache には `NERVES_CCACHE_DIR` を使う。CI は GitHub-hosted Ubuntu runner、標準 cache、独自の draft Release 手順を維持し、上流 workflow の Hex publish、AWS、Blacksmith は取り込まない。
+
+GitHub tag をアプリの dependency source として使うため、公式の Hex 配布向け `artifact_checksum: true` は有効にしない。タグ CI が生成した archive と SHA256SUMS を同じ release に置き、公開前に検証する。理由は [ADR 0004](adr/0004-keep-release-checksums-with-artifacts.md) を参照する。Nerves 1 / 2 の利用側との互換性と実機動作は引き続き確認する。
 
 ### 中止・再開
 
@@ -144,10 +159,14 @@ git add の山括弧は実際に確認したファイル名に置き換える。
 git push -u origin v2.2
 
 git push -u origin update-upstream-v2.2.5
-gh pr create --base v2.2 --head update-upstream-v2.2.5 --title "Update to upstream v2.2.5"
+# Pi 4 の例。
+gh pr create --repo piyopiyoex/nerves_system_rpi4_dsi_media \
+    --base v2.2 --head update-upstream-v2.2.5 --title "Update to upstream v2.2.5"
 ```
 
-PR には上流 tag と commit、変更の概要、独自差分、検証結果、未確認事項を記録する。レビューでは merge commit の履歴を維持する方法（GitHub の Create a merge commit 等）を選ぶ。上流取り込みを squash / rebase merge すると祖先関係が失われることがある。通常の独自変更 PR は squash してよい。
+PR の作成では既定 repository に依存せず、必ず `--repo` で自分たちの fork を指定する。確認画面に `nerves-project/...` が表示された場合は中止する。公式 repository へ独自版の更新 PR を作成しない。
+
+PR には上流 tag と commit、変更の概要、独自差分、検証結果、未確認事項を記録する。すべての PR は GitHub の Create a merge commit で取り込む。merge 前に `just upstream-check-merge-policy` で設定を再確認し、CLI では対象 fork と `--merge` を明示する。上流取り込みを squash / rebase merge すると祖先関係が失われることがある。merge 後は保守ブランチで `just upstream-audit` を実行する。
 
 ### 検証チェックリスト（PR にコピーする）
 
@@ -187,7 +206,7 @@ release-check は対象 commit の保守ブランチ push CI 成功を必須と�
 just release-verify-published
 ```
 
-現在の Nerves 1 形式の公開済み portable archive と SHA256SUMS を一時ディレクトリに取得し、タグの commit と一致する checkout か確認し、checksum と tar の読み取りを検証する。draft は対象外。Nerves 2 の配布形式に変更する際はこのコマンドも適合させる。
+公開済み portable archive と SHA256SUMS を `deploy/` 内の一時ディレクトリに取得し、タグの commit と一致する checkout か確認し、checksum と tar の読み取りを検証する。draft は対象外。Nerves 2 の新規キャッシュでの取得と firmware 構築は別途確認する。
 
 さらに新規のアプリ環境から正しい tag を指定して mix deps.get / mix firmware を実行し、意図せずシステムをソース構築していないかログを確認する。公開後に問題が見つかったら既知の正常版へアプリ依存を戻し、修正版を新しい custom revision で配布する。公開済みタグ・asset を上書きしない。
 
@@ -196,7 +215,9 @@ just release-verify-published
 | コマンド | 役割 |
 | --- | --- |
 | just / just --list | コマンド一覧 |
-| just upstream-setup | upstream remote 登録 |
+| just upstream-setup | merge 設定の検査、upstream remote 登録、GitHub CLI の既定 repository 設定 |
+| just upstream-check-merge-policy | GitHub の merge 設定を確認（読み取り専用） |
+| just upstream-enforce-merge-policy | 対象 fork を merge commit のみに設定（管理権限が必要） |
 | just upstream-check | 最新安定版確認 |
 | just upstream-diff TAG | 上流変更の確認 |
 | just upstream-update TAG | ローカル更新ブランチ作成・未コミット merge |
@@ -207,12 +228,12 @@ just release-verify-published
 | just release-github | 確認後にタグ push |
 | just release-review [保存先] | draft の asset 取得・検証とレビュー資料の作成 |
 | just release-verify [保存先] | 取得済み asset の検証 |
-| just release-verify-published | 公開済み Nerves 1 artifact の取得・検証 |
+| just release-verify-published | 公開済み portable artifact の取得・検証 |
 
 ## 参考
 
 - [Nerves custom systems](https://nerves.hexdocs.pm/customizing-systems.html)
-- [Pi 3 upstream releases](https://github.com/nerves-project/nerves_system_rpi3/releases)
+- [Pi 4 upstream releases](https://github.com/nerves-project/nerves_system_rpi4/releases)
 - [Pi 4 upstream releases](https://github.com/nerves-project/nerves_system_rpi4/releases)
 - [Git merge](https://git-scm.com/docs/git-merge)
 - [ADR: 上流タグの追跡](adr/0002-track-upstream-release-tags.md)

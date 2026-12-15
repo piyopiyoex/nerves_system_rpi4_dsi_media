@@ -14,7 +14,7 @@
 ## 決定
 
 - 公式 Nerves の設定・依存・構築・配布方法を可能な限り利用する。
-- フルビルド、REUSE、cache、artifact checksum、draft Release、標準 legal-info、上流追従を維持する。
+- フルビルド、REUSE、cache、artifact checksum（[ADR 0004](0004-keep-release-checksums-with-artifacts.md)）、draft Release、標準 legal-info、上流追従を維持する。
 - release-review は asset の取得・整合性検証と標準資料の表示に限定する。独自の license 判定・source collector は維持しない。
 - 配布者としての対応ソース・ライセンス通知・再配布条件の確認は省略しない。上流の固定版資料と標準機能を活用し、不足を必要に応じて手動補完する。特に fork 固有のメディア関連追加と依存関係を重点確認する。
 - 配布条件が未解決なら draft を維持する。上流準拠は法的適合の証明ではない。

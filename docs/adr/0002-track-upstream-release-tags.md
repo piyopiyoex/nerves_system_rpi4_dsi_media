@@ -11,7 +11,8 @@ Pi 3 / Pi 4 の fork は公式 Nerves システムに表示・映像機能と独
 
 - 公式の公開済み安定版 tag を基準にし、浮動する main は release の基準にしない。
 - 上流 tag を別の名前空間に取得し、保守ブランチから作業ブランチを作って merge する。競合を自動解決しない。
-- 上流更新 PR は merge ancestry を保持する。通常の独自変更は squash 可能。
+- 2026-12-14 追記: 両 fork の全 PR を merge commit で取り込む。GitHub の squash merge / rebase merge を無効にし、上流更新 PR だけを例外扱いする運用を廃止する。独自作業の未公開 commit は、上流との祖先関係を維持したまま整理してよい。
+- `just upstream-check-merge-policy` は設定を検査し、`just upstream-enforce-merge-policy` は明示的に対象 fork の設定を変更する。setup / update は設定不一致時に停止し、自動でリモート設定を変更しない。
 - 新しい major.minor 系列は新しい保守ブランチで管理する。既存版・公開タグを変更しない。
 - VERSION の上流部分と custom revision を対応させる。CI、下流アプリ、実機、対応ソースを確認してから公開する。
 - 補助コマンドは準備・検査を担当し、公開判断は maintainer が行う。
@@ -22,7 +23,7 @@ Pi 3 / Pi 4 の fork は公式 Nerves システムに表示・映像機能と独
 | --- | --- |
 | 毎回 upstream の main を取り込む | 未リリース変更が混ざるため採用しない |
 | 毎回 rebase / patch 再適用 | 独自履歴の書き換えや取り込み漏れを避けるため標準としない |
-| 上流 merge を squash する | 上流履歴との祖先関係が失われるため採用しない |
+| PR ごとに merge / squash を使い分ける | 上流更新 PR の誤操作を防ぐため採用しない。全 PR を merge commit に統一する |
 | 自動更新・自動公開 | 実機・対応ソース確認が必要なため採用しない |
 
 ## 結果

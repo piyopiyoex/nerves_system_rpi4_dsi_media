@@ -15,7 +15,8 @@ refs=$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag" "refs/tags/
 commit=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}')
 [[ -n "$commit" ]] || fail "公開タグは注釈付きタグである必要があります"
 [[ "$(git rev-parse HEAD)" == "$commit" && -z "$(git status --porcelain)" ]] || fail "公開タグの commit を clean な状態で checkout してください"
-tmp=$(mktemp -d)
+mkdir -p deploy
+tmp=$(mktemp -d "$PWD/deploy/.verify-release.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 gh release download "$tag" --repo "$repo" --dir "$tmp" --pattern "$app-portable-$version-*.tar.gz" --pattern SHA256SUMS
 cd "$tmp"
