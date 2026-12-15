@@ -6,8 +6,8 @@ set -euo pipefail
 fail() { printf 'エラー: %s\n' "$*" >&2; exit 1; }
 mode=${1:-}
 case "$mode:$#" in
-    setup:1|check:1|diff:2|update:2|audit:1|audit:2) ;;
-    *) fail "usage: bash tools/upstream.sh {setup|check|diff TAG|update TAG|audit [TAG]}" ;;
+    setup:1|check:1|check-merge-policy:1|enforce-merge-policy:1|diff:2|update:2|audit:1|audit:2) ;;
+    *) fail "usage: bash tools/upstream.sh {setup|check|check-merge-policy|enforce-merge-policy|diff TAG|update TAG|audit [TAG]}" ;;
 esac
 [[ -f VERSION && -f mix.exs && "$(git rev-parse --show-toplevel)" == "$(pwd -P)" ]] || fail "repository root で実行してください"
 app=$(sed -n 's/^  @app :\([a-z0-9_]*\)$/\1/p' mix.exs)
@@ -36,13 +36,46 @@ fetch_tag() {
 newer() {
     [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$2" ]]
 }
+# GitHub の設定変更は明示的な enforce 操作に限定する。
+merge_policy() {
+    gh repo view "$repo" --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed \
+        --jq '.mergeCommitAllowed == true and .squashMergeAllowed == false and .rebaseMergeAllowed == false'
+}
+check_merge_policy() {
+    local allowed
+    allowed=$(merge_policy) || fail "GitHub の merge 設定を確認できません: $repo"
+    [[ "$allowed" == true ]] || fail "$repo は merge commit のみ許可してください: just upstream-enforce-merge-policy"
+    printf 'Merge policy: %s (merge commit only)\n' "$repo"
+}
+if [[ "$mode" == check-merge-policy || "$mode" == enforce-merge-policy ]]; then
+    check_url "$(git config --get-all remote.origin.url)" "$repo"
+    if [[ "$mode" == enforce-merge-policy ]]; then
+        allowed=$(merge_policy) || fail "GitHub の merge 設定を確認できません: $repo"
+        case "$allowed" in
+            true) ;;
+            false)
+                gh repo edit "$repo" --enable-merge-commit=true \
+                    --enable-squash-merge=false --enable-rebase-merge=false \
+                    || fail "GitHub の merge 設定を変更できません: $repo"
+                ;;
+            *) fail "GitHub の merge 設定の応答が不正です: $repo" ;;
+        esac
+    fi
+    check_merge_policy
+    exit 0
+fi
 if [[ "$mode" == setup ]]; then
+    check_url "$(git config --get-all remote.origin.url)" "$repo"
+    check_merge_policy
     if git remote | grep -Fxq upstream; then
         check_upstream
     else
         git remote add upstream "https://github.com/$upstream.git"
     fi
-    printf 'upstream: %s\n' "$(git config --get remote.upstream.url)"
+    # fork 内の PR が公式 repository に向かわないようにする。
+    gh repo set-default "$repo" || fail "GitHub CLI の既定 repository を設定できません"
+    [[ "$(gh repo set-default --view)" == "$repo" ]] || fail "GitHub CLI の既定 repository が $repo と一致しません"
+    printf 'upstream: %s\nGitHub CLI default: %s\n' "$(git config --get remote.upstream.url)" "$repo"
     exit 0
 fi
 check_upstream
@@ -84,6 +117,7 @@ fi
 [[ -z "$(git status --porcelain)" ]] || fail "作業ツリーが clean ではありません"
 [[ ! -e "$(git rev-parse --git-path MERGE_HEAD)" && ! -d "$(git rev-parse --git-path rebase-merge)" && ! -d "$(git rev-parse --git-path rebase-apply)" ]] || fail "進行中の Git 操作を終了してください"
 check_url "$(git config --get-all remote.origin.url)" "$repo"
+check_merge_policy
 head=$(git rev-parse HEAD)
 next_branch="${target%.*}"
 work_branch="update-upstream-$target"

@@ -5,7 +5,7 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 set positional-arguments
 
 system_app := `sed -n 's/^  @app :\([a-z0-9_]*\)$/\1/p' mix.exs`
-bootstrap_version := "1.15.0"
+bootstrap_version := "1.17.4"
 
 # 開発コマンドを一覧表示する。
 @default:
@@ -48,9 +48,9 @@ bootstrap_version := "1.15.0"
 @check-package:
     dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; env -u MIX_TARGET MIX_ENV=dev mix hex.build --unpack --output "$dir/package"
 
-# システムをソースから構築する（既存 build を再利用可能）。
+# Nerves 2 の artifact build task でシステムをソースから構築する。
 @build:
-    env -u MIX_TARGET MIX_ENV=dev mix compile
+    env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact.build
 
 # Buildroot の defconfig を検査する。
 @lint:
@@ -66,25 +66,27 @@ bootstrap_version := "1.15.0"
       echo "Artifact output directory must be empty: $out" >&2
       exit 1
     fi
-    version=$(tr -d '\r\n' < VERSION)
     test -n "{{system_app}}"
-    env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact "{{system_app}}" --path "$out"
-    shopt -s nullglob
-    archives=("$out/{{system_app}}-portable-$version-"*.tar.gz)
-    test "${#archives[@]}" -eq 1
-    test -s "${archives[0]}"
-    tar -tzf "${archives[0]}" >/dev/null
-    (cd "$out" && sha256sum -- "$(basename "${archives[0]}")" > SHA256SUMS)
+    archive=$(env -u MIX_TARGET MIX_ENV=dev mix eval 'package = Nerves.BuildPlan.find_package(Nerves.build_plan(), :{{system_app}}); [download] = package.downloads; IO.puts("ARCHIVE_PATH=" <> download.archive_path)' | sed -n 's/^ARCHIVE_PATH=//p')
+    if [[ ! -s "$archive" ]]; then
+      printf 'System archive not found: %s\n' "$archive" >&2
+      exit 1
+    fi
+    tar -tzf "$archive" >/dev/null
+    cp "$archive" "$out/"
+    (cd "$out" && sha256sum -- "$(basename "$archive")" > SHA256SUMS)
     ls -lh "$out"
 
 # Buildroot legal-info を対応ソースのレビュー用に保存する。
 @legal-info out="deploy/legal-info":
     #!/usr/bin/env bash
     set -euo pipefail
-    details=$(env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact.details "{{system_app}}")
-    build_dir=$(printf '%s\n' "$details" | sed -n 's/^Build Path:[[:space:]]*//p')
-    test -n "$build_dir"
-    legal_dir="$build_dir/legal-info"
+    build_root=$(env -u MIX_TARGET MIX_ENV=dev mix eval 'IO.puts("BUILD_ROOT=" <> Mix.Project.build_path())' | sed -n 's/^BUILD_ROOT=//p')
+    if [[ ! -d "$build_root" ]]; then
+      printf 'Nerves build directory not found: %s\n' "$build_root" >&2
+      exit 1
+    fi
+    legal_dir="$build_root/nerves/{{system_app}}/build/legal-info"
     if [[ ! -s "$legal_dir/manifest.csv" ]]; then
       echo "Buildroot legal-info not found for the current system: $legal_dir" >&2
       exit 1
@@ -100,11 +102,11 @@ bootstrap_version := "1.15.0"
 
 # Buildroot の開発シェルに入る。
 @shell:
-    env -u MIX_TARGET MIX_ENV=dev mix nerves.system.shell
+    env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact.shell "{{system_app}}"
 
 # このシステムの構築成果物を削除する（再構築が必要）。
 @clean:
-    env -u MIX_TARGET MIX_ENV=dev mix nerves.clean "{{system_app}}"
+    env -u MIX_TARGET MIX_ENV=dev mix nerves.artifact.clean "{{system_app}}"
 
 # リリース補助の構文と動作を検証する（実際のタグや Release は作成しない）。
 @check-release:
@@ -143,10 +145,20 @@ bootstrap_version := "1.15.0"
 @release-review out="":
     bash tools/review_release.sh review "$1"
 
-# 上流リポジトリを upstream として登録する（既存 URL は上書きしない）。
+# merge 設定を確認し、upstream と GitHub CLI の既定を設定する（既存 URL は上書きしない）。
 [group('upstream')]
 @upstream-setup:
     bash tools/upstream.sh setup
+
+# GitHub で merge commit のみ許可されていることを確認する（読み取り専用）。
+[group('upstream')]
+@upstream-check-merge-policy:
+    bash tools/upstream.sh check-merge-policy
+
+# 対象 fork の merge 設定を変更し、merge commit のみ許可する（管理権限が必要）。
+[group('upstream')]
+@upstream-enforce-merge-policy:
+    bash tools/upstream.sh enforce-merge-policy
 
 # GitHub の最新安定版を確認する（作業ツリーは変更しない）。
 [group('upstream')]

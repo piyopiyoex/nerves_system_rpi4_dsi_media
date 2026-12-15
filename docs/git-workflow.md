@@ -99,13 +99,13 @@ graph LR
 
 この場合、Git が古い共通祖先を使い続け、次回の更新で不要な競合や差分の再確認が発生する可能性がある。rebase merge も元の merge commit の祖先関係を維持する方法ではない。
 
-### 上流更新 PR は merge commit で取り込む
+### この fork の PR は merge commit に統一する
 
-[ADR 0002](adr/0002-track-upstream-release-tags.md) に従い、上流更新 PR は GitHub の Create a merge commit で取り込む。squash merge や rebase merge は選ばない。通常の独自変更 PR は squash merge してもよい。
+上流更新 PR だけを例外扱いすると、誤って squash merge する可能性がある。そのため [ADR 0002](adr/0002-track-upstream-release-tags.md) で全 PR を merge commit に統一する。GitHub 上では squash merge と rebase merge を無効にする。
 
-Pi 3 側では誤操作を防ぐため、全 PR を merge commit に統一する方針に移行している。Pi 4 側も今後の上流更新時にこの方針と補助コマンドを揃えることを検討する。現時点では Pi 4 の既存規約に従う。
+通常の独自修正でも同じ方式を使う。未公開の独自作業 commit をローカルで整理することは可能だが、上流 merge commit を消したり、公開済みの履歴を書き換えたりしない。GitHub 上の squash merge とローカルで未公開 commit を整理する操作は別の話である。
 
-未公開の独自作業 commit をローカルで整理することは可能だが、上流 merge commit を消したり、公開済みの履歴を書き換えたりしない。GitHub 上の squash merge とローカルで未公開 commit を整理する操作は別の話である。
+設定の検査は `just upstream-check-merge-policy` で行う。設定変更が必要な場合のみ、管理権限のある maintainer が `just upstream-enforce-merge-policy` を実行する。具体的な手順は [上流更新手順](upstream-maintenance.md) を参照する。
 
 ## 5. 保守ブランチ・作業ブランチ・リリースタグ
 
@@ -196,7 +196,7 @@ git merge-base --is-ancestor refs/tags/upstream/v2.2.5 HEAD
 | 独自差分を確認したい | `just upstream-audit` を使う |
 | 更新作業を始めたい | clean な保守ブランチから `just upstream-update TAG` を使う |
 | merge の競合が発生した | `git status` で確認し、解決するか `git merge --abort` で中止する |
-| 上流更新 PR を取り込みたい | 対象 fork と merge 方式を明示する（`gh pr merge --repo ... --merge`） |
+| PR を取り込みたい | 対象 fork と merge 方式を明示する（`gh pr merge --repo ... --merge`） |
 | 上流を取り込めたか不安 | `git merge-base --is-ancestor` または `just upstream-audit` で確認する |
 | 公開済みの版に不具合がある | 既知の正常版に戻すか、新しい改訂番号で修正版を公開する |
 

@@ -33,7 +33,7 @@ export PATH="$tmp/bin:$PATH"
 git init -q --bare "$tmp/remote.git"
 git init -q -b v2.1 "$tmp/work"
 cd "$tmp/work"
-repo=piyopiyoex/nerves_system_rpi3_dsi_media
+repo=piyopiyoex/nerves_system_rpi4_dsi_media
 url="https://github.com/$repo"
 git config "url.$tmp/remote.git.insteadOf" "$url"
 git remote add origin "$url"

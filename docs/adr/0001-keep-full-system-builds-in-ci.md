@@ -15,8 +15,8 @@ Nerves システムの構築では Buildroot によって Linux カーネルや�
 
 PR、保守ブランチへの push、タグ push のフルビルドを維持する。Buildroot のソース取得とコンパイラの処理をキャッシュで効率化するが、完成済みのシステムや Buildroot の出力ディレクトリはキャッシュしない。
 
-- `~/.nerves/dl`: ダウンロードしたソースやツールチェーンを再利用する。キーには runner 環境とロックファイル・構築設定等のハッシュを含める。部分一致で以前のダウンロードを利用できる。
-- `~/.buildroot-ccache`: Nerves 1 の上流 action に合わせて `BR2_CCACHE=y`、`BR2_CCACHE_DIR`、`BR2_CCACHE_INITIAL_SETUP=--max-size=1G` を設定する。キーは runner 環境、`mix.lock`、`nerves_defconfig`、commit SHA に基づき、同じ構築条件の以前のキャッシュを復元できるようにする。
+- `~/.nerves/dl`: ダウンロードしたソースやツールチェーンを再利用する。キーには runner 環境とロックファイル・構築設定等のハッシュを含める。部分一致で以前のダウンロードを利用できる。Nerves 2 は生成した archive も同じディレクトリに置くため、独自版の archive ディレクトリを cache 対象外とし、cache key の名前空間を変更する。
+- compiler cache: Nerves 1 では `BR2_CCACHE_*`、Nerves 2 では `NERVES_CCACHE_DIR` と `NERVES_CCACHE_INITIAL_SETUP=--max-size=1G` を使う。キーは runner 環境、`mix.lock`、`nerves_defconfig`、commit SHA に基づき、同じ構築条件の以前のキャッシュを復元できるようにする。
 - キャッシュは SHA 固定の GitHub Actions cache v6 で復元し、検証が成功した非タグ実行で保存する。PR のキャッシュは GitHub の ref 単位の制約に従う。タグ実行は復元のみ行う。
 - キャッシュがない場合もソースから構築する。キャッシュ取得・保存の障害だけでは構築を失敗させない。ccache が有効であることと統計を CI ログで確認する。
 - REUSE、ソース検査、システム構築、lint、portable artifact、checksum、legal-info の検証は省略しない。公開対象はタグの実行で生成する。既存の concurrency と Dependabot のグループ更新も維持する。
@@ -38,7 +38,7 @@ PR、保守ブランチへの push、タグ push のフルビルドを維持す�
 
 ## 検証と見直し条件
 
-キャッシュがない CI と、同じ構築条件でキャッシュがある CI を比較し、ビルド時間、全体の実行時間、ccache の hit/miss、キャッシュ容量、artifact と legal-info の生成結果を記録する。改善が見られない場合は容量やキーを見直す。Nerves 2 への更新時は上流の `NERVES_CCACHE_DIR` を利用する方式を再評価する。
+キャッシュがない CI と、同じ構築条件でキャッシュがある CI を比較し、ビルド時間、全体の実行時間、ccache の hit/miss、キャッシュ容量、artifact と legal-info の生成結果を記録する。改善が見られない場合は容量やキーを見直す。Nerves 2 では `NERVES_CCACHE_DIR` を使い、Buildroot 出力ディレクトリはキャッシュしない。
 
 ## 参考
 

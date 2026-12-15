@@ -39,7 +39,7 @@ chmod +x "$tmp/bin/gh"
 git init -q --bare "$tmp/remote.git"
 git init -q -b v2.1 "$tmp/work"
 cd "$tmp/work"
-repo=piyopiyoex/nerves_system_rpi3_dsi_media
+repo=piyopiyoex/nerves_system_rpi4_dsi_media
 url="https://github.com/$repo"
 git config "url.$tmp/remote.git.insteadOf" "$url"
 git remote add origin "$url"
@@ -52,7 +52,7 @@ MOCK_HEAD=$(git rev-parse HEAD)
 git tag -a "$MOCK_TAG" -m test
 git push -q origin v2.1 "refs/tags/$MOCK_TAG"
 
-portable=nerves_system_rpi3-portable-2.1.0-dsi-media.0-ABC1234.tar.gz
+portable=nerves_system_rpi4-portable-2.1.0-dsi-media.0-ABC1234.tar.gz
 printf 'Review README\n' > "$tmp/legal/README"
 header='PACKAGE,VERSION,LICENSE,LICENSE FILES,SOURCE ARCHIVE,SOURCE SITE,DEPENDENCIES WITH LICENSES'
 printf '%s\n%s\n' "$header" 'target manifest,1,unknown,,missing.tar.gz,https://example.invalid,' > "$tmp/legal/manifest.csv"
